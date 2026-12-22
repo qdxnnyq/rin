@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.DS_Store
+*.log
+# exported/downloaded archives (old backup zips etc.) are never part of the repo
+*.zip
+
+# Local reference photos of Ash — used only while modelling the 3D cat,
+# never shown in the game and not published with the repo.
+uploads/
