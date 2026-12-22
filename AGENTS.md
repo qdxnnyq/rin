@@ -42,7 +42,11 @@ freecode reads this file before every change. Add anything it should always reme
 - Camera: `camRoom` (per-room reference orbit spot) + `camHome` (per-room framing centre) + `camTarget` (live look-at point that eases toward Rin's floor position, scaled 0.92, clamped ±2.5, using `camHome.y`). It glides to a new room (`camera.position.lerp`, no hard cut in `setRoom`). `setRoom` no longer copies the camera position.
 - The follow camera has no WebGL-free visual check in preview; verify 3D on a real browser and keep `node scripts/smoke3d.mjs` green.
 
-## Standalone project
+## GitHub sync from the live site — qdxnnyq/rin
 
-- This copy is intentionally detached from the earlier GitHub repo and backup setup: the old backup page, `/api/*` routes, `GITHUB_TOKEN` requirement, repo bundle and push-to-GitHub scripts were removed. Keep it that way unless the owner explicitly asks to connect a new repo.
-- `src/worker.js` only serves `public/` through the `ASSETS` binding (no secrets, no outbound network). The owner plans to create a fresh GitHub project/link later.
+- The owner asked to reconnect GitHub to the new repo **https://github.com/qdxnnyq/rin** (public, `main`); the live game is **https://qdxnnyq.github.io/rin/**. The earlier `qdxnnyq/catgame` repo and backup page are retired — do not touch them.
+- The Worker has one private sync route, `SYNC_PATH` in `wrangler.jsonc` (default `/api/github-sync-7c1f4a9e2b6d8f03a5c7`). `GET` or `POST` there mirrors `src/repo-bundle.js` to `qdxnnyq/rin` `main` via the GitHub Git Data API, enables Pages with `build_type: workflow`, then the pushed `.github/workflows/pages.yml` deploys `public/` to GitHub Pages. The route never returns the token.
+- **After changing any project file, or adding/removing files, run `node scripts/bundle-repo.mjs` before publishing the Worker.** It regenerates `src/repo-bundle.js` with every file in `.github/`, `public/`, `scripts/`, `src/` (except itself) plus `.gitignore`, `README.md`, `AGENTS.md` and `wrangler.jsonc`. The mirror deletes files in the repo that are not in the bundle, so `Mochi.zip`, `uploads/` and local reference images never reach GitHub.
+- Secret: `GITHUB_TOKEN` (declared in `wrangler.jsonc` → `secrets.required`). Use a fine-grained PAT limited to `qdxnnyq/rin` with **Contents: Read and write**, **Workflows: Read and write** and **Pages: Read and write** (a classic token needs `repo` + `workflow`). The owner enters it in the secure Project Secrets card; never put it in a file, chat, shell, or `.dev.vars`.
+- Preview has no outbound network, so the sync route only works on the published site, after Publish with the secret saved. A `404` from GitHub is normal for `GET /pages` before Pages is enabled; the sync creates it.
+- `scripts/publish-github.sh` remains as an optional local release helper; its default repo name is now `rin`, matching the owner's repo.

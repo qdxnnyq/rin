@@ -41,7 +41,7 @@ The game is a set of static files in `public/` — no build step. Progress is sa
 - Plain ES modules, no build step.
 - [three.js](https://threejs.org/) 0.160.0, vendored at `public/vendor/three.module.min.js` (no network needed at runtime).
 - All art is drawn in code (Canvas textures and inline SVG) — no external images, fonts or trackers.
-- `src/worker.js` is a tiny Cloudflare Worker that serves `public/` as static assets through the `ASSETS` binding. It has no API routes, secrets or outbound network calls.
+- `src/worker.js` is a Cloudflare Worker that serves `public/` as static assets through the `ASSETS` binding, plus one private sync route that mirrors the project to GitHub when the `GITHUB_TOKEN` secret is set (needed only to publish from Freecode; GitHub Pages itself needs no secrets).
 
 ## Project layout
 
@@ -53,9 +53,11 @@ public/            the game (index.html, css/, js/, vendor/)
   js/art.js        inline SVG icons, Mochi, Rin and Danny avatars, figurine art, item art
   js/rooms2d.js    painted pastel fallback rooms when WebGL is unavailable
   js/minigames.js  Scoop the Litter Tray, Bubble Bath and Kuromi Match mini-games
-src/worker.js      Cloudflare Worker static entry (optional; not needed for GitHub Pages)
+src/worker.js      Cloudflare Worker: static site + private GitHub sync route (not needed for GitHub Pages)
+src/repo-bundle.js generated snapshot of the files mirrored to GitHub (run scripts/bundle-repo.mjs)
+scripts/bundle-repo.mjs     rebuilds src/repo-bundle.js; run it after changing project files
 scripts/smoke3d.mjs         headless 3D smoke test (stubbed WebGL)
-scripts/publish-github.sh   one-command release: checks, commit, GitHub repo, Pages deploy
+scripts/publish-github.sh   optional local release: checks, commit, GitHub repo, Pages deploy
 .github/workflows/pages.yml GitHub Pages deploy on every push to main
 ```
 
@@ -77,6 +79,8 @@ https://<your-github-username>.github.io/<repo-name>/
 ```
 
 and every later `git push` updates the live site on its own (about a minute). The repository needs to be **Public** on the free plan; nothing in the project needs secrets or a server.
+
+The live repository for this copy is [qdxnnyq/rin](https://github.com/qdxnnyq/rin), published at **https://qdxnnyq.github.io/rin/**. From a published Freecode Worker, opening the private `SYNC_PATH` link (see `wrangler.jsonc`) with `GITHUB_TOKEN` saved in Project Secrets pushes the whole bundled project there and enables Pages automatically. Run `node scripts/bundle-repo.mjs` and Publish the Worker again after changing project files.
 
 ### Option A — one command (recommended)
 

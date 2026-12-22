@@ -6,5 +6,11 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
+  },
+  "vars": {
+    "SYNC_PATH": "/api/github-sync-7c1f4a9e2b6d8f03a5c7"
+  },
+  "secrets": {
+    "required": ["GITHUB_TOKEN"]
   }
 }
