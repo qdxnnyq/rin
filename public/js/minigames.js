@@ -3,7 +3,7 @@
    Exports: startScoopGame, startBathGame, startKittyMatchGame (Kuromi Match), closeMiniGame
    Self-contained apart from one local import: the game's official Mochi
    illustration, catSvg() from ./art.js, used by the bubble-bath scene.
-   No network, no audio.
+   No network. Kuromi Match adds optional, very soft WebAudio blips (no files).
    Each game mounts its own overlay on <body> and removes it on close.
    Styles live in css/minigames.css (all classes prefixed mg-).
    ========================================================= */
@@ -787,8 +787,9 @@ export function startBathGame({ dirt = 'medium', look = null, onFinish } = {}) {
 
 /* ---------------- 4. Kuromi Match (memory pairs on Rin's PC) ---------------- */
 
-// Six goth-cute card faces from Kuromi's set (inline SVG, 64×64, flat sticker style).
-const MATCH_KINDS = [
+// Goth-cute card faces from Kuromi's set (inline SVG, 64×64, flat sticker style).
+// The first six are the original faces; three extras + a random draw keep rounds fresh.
+const MATCH_KINDS_CORE = [
   { id: 'kuromi', label: 'Kuromi', svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <path d="M21 19 C14 15 10 10 9.5 6 C14.5 6.5 21 10.5 28 15.5 Z" fill="#2a2230" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
     <path d="M43 19 C50 15 54 10 54.5 6 C49.5 6.5 43 10.5 36 15.5 Z" fill="#2a2230" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
@@ -864,7 +865,52 @@ const MATCH_KINDS = [
   </svg>` },
 ];
 
+const MATCH_KINDS = [
+  ...MATCH_KINDS_CORE,
+  { id: 'star', label: 'Lucky star', svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <path d="M32 5 L39.8 20.8 L57.2 23.4 L44.6 35.6 L47.6 53 L32 44.8 L16.4 53 L19.4 35.6 L6.8 23.4 L24.2 20.8 Z" fill="#ffd166" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M32 14 L36.6 23.4 L46.6 24.9 L39.3 32 L41.1 42.2 L32 37.4 L22.9 42.2 L24.7 32 L17.4 24.9 L27.4 23.4 Z" fill="#ff8fc0" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="27.6" cy="30.8" r="2.1" fill="#2a2230"/><circle cx="36.4" cy="30.8" r="2.1" fill="#2a2230"/>
+    <path d="M29.2 34.8 Q32 37.4 34.8 34.8" fill="none" stroke="#2a2230" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M8 9 L9.4 11.8 L12.2 13.2 L9.4 14.6 L8 17.4 L6.6 14.6 L3.8 13.2 L6.6 11.8 Z" fill="#fff3b8" stroke="#fff" stroke-width="1"/>
+    <path d="M56 43 L57.1 45.4 L59.5 46.5 L57.1 47.6 L56 50 L54.9 47.6 L52.5 46.5 L54.9 45.4 Z" fill="#d5a5d5" stroke="#fff" stroke-width="1"/>
+  </svg>` },
+  { id: 'heart', label: 'Goth heart', svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <path d="M32 56 C15 45 6 36 6 25.5 C6 16.5 13 10 21.5 10 C26.5 10 30.3 12.6 32 16.6 C33.7 12.6 37.5 10 42.5 10 C51 10 58 16.5 58 25.5 C58 36 49 45 32 56 Z" fill="#ff5fa2" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M32 49 C19 40 12 33 12 25.5 C12 19.5 16.6 15 22 15 C26 15 29.4 17.4 32 21.8 C34.6 17.4 38 15 42 15 C47.4 15 52 19.5 52 25.5 C52 33 45 40 32 49 Z" fill="#9d6c9d" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M19.6 25.2 L23.4 22 L27 25.4 M45.4 25.2 L41.6 22 L38 25.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="26.4" cy="31.4" rx="2.2" ry="3" fill="#2a2230"/><ellipse cx="37.6" cy="31.4" rx="2.2" ry="3" fill="#2a2230"/>
+    <path d="M29.2 36.2 Q32 38.6 34.8 36.2" fill="none" stroke="#2a2230" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M52 7 L53.4 9.8 L56.2 11.2 L53.4 12.6 L52 15.4 L50.6 12.6 L47.8 11.2 L50.6 9.8 Z" fill="#eadcf7" stroke="#fff" stroke-width="1"/>
+  </svg>` },
+  { id: 'treat', label: 'Berry cupcake', svg: `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <path d="M15 34 L20 57 L44 57 L49 34 Z" fill="#ffb3d1" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M20.6 41 L43.4 41 M19 48 L45 48 M24.6 36 L27 57 M39.4 36 L37 57" fill="none" stroke="#d2387a" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+    <path d="M12 35 C9 27 15 21 21 23 C22 14 33 11 37 19 C44 14 54 19 52 28 C56 32 52 38 47 38 L17 38 C13 38 11 37 12 35 Z" fill="#9d6c9d" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M19 27 C22 23 27 23 30 26 M36 23 C40 21 44 22 46 26" fill="none" stroke="#d5a5d5" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="32" cy="12.4" r="5.2" fill="#ff5fa2" stroke="#fff" stroke-width="2"/>
+    <circle cx="30.2" cy="10.8" r="1.5" fill="rgba(255,255,255,.85)"/>
+    <circle cx="24" cy="33" r="1.7" fill="#ff5fa2"/><circle cx="32" cy="32" r="1.7" fill="#ffd166"/><circle cx="40" cy="33" r="1.7" fill="#ff5fa2"/>
+    <path d="M50 7 L51.2 9.4 L53.6 10.6 L51.2 11.8 L50 14.2 L48.8 11.8 L46.4 10.6 L48.8 9.4 Z" fill="#eadcf7" stroke="#fff" stroke-width="1"/>
+  </svg>` },
+];
+
 const MATCH_PAIRS = 6;
+// Kuromi Match tuning. A complete round pays 3 coins plus up to 12 more for
+// speed, combos and tidy play; every incomplete or cancelled round pays nothing.
+const MATCH_TIME_START = 75;    // seconds on the clock once play begins
+const MATCH_TIME_GAIN = 2;      // seconds back for an ordinary pair
+const MATCH_STAR_TIME_GAIN = 5; // seconds back for the golden star pair
+const MATCH_PEEK_AT_COMBO = 3;  // three matches in a row unlocks the one-time Peek
+const MATCH_HINTS = 2;
+const MATCH_SHUFFLES = 1;
+const MATCH_STAR_ID = 'star';
+const MATCH_FLIP_BACK_MS = 860;
+const MATCH_HINT_MS = 1350;
+const MATCH_PEEK_MS = 1650;
+const MATCH_SHUFFLE_MS = 230;
+const MATCH_POINTS_REF = 2400;  // best possible match points (five normal pairs + star at combo x6)
+
 // Card back: a little pale skull wearing tiny jester points with lavender pom-poms.
 const MATCH_BACK_EMBLEM = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
   <path d="M23 25 C19 21 15 18 11 16 C12 21 15 25 19 28 Z" fill="rgba(255,255,255,.88)"/>
@@ -879,37 +925,124 @@ const MATCH_BACK_EMBLEM = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable
   <path d="M29 50 L29 54.6 M32 50 L32 54.6 M35 50 L35 54.6" stroke="rgba(58,36,80,.7)" stroke-width="2" stroke-linecap="round" fill="none"/>
 </svg>`;
 
-// Tip for a finished board: fewer moves → bigger tip (3 coins for a near-perfect memory, 2 or 1 for good ones).
-function matchTip(moves) {
-  if (moves <= 9) return 3;
-  if (moves <= 12) return 2;
-  if (moves <= 15) return 1;
-  return 0;
+// Kuromi's little reaction avatar beside the clock.
+const MATCH_MASCOT_SVG = MATCH_KINDS_CORE[0].svg;
+
+// Optional, very soft WebAudio blips. No files, no network, never throws.
+let matchAudio = null;
+function matchSound(kind, combo = 1) {
+  try {
+    if (typeof window === 'undefined') return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!matchAudio) matchAudio = new AC();
+    if (matchAudio.state === 'suspended') { matchAudio.resume().catch(() => {}); }
+    const t = matchAudio.currentTime;
+    const seqs = {
+      flip: [[620, 0.06, 0]],
+      miss: [[247, 0.08, 0], [185, 0.13, 0.085]],
+      match: [[523, 0.08, 0], [659 + Math.min(combo, 5) * 38, 0.13, 0.07]],
+      star: [[784, 0.08, 0], [988, 0.08, 0.07], [1319, 0.17, 0.14]],
+      power: [[660, 0.07, 0], [880, 0.1, 0.065]],
+      win: [[523, 0.12, 0], [659, 0.12, 0.1], [784, 0.12, 0.2], [1047, 0.3, 0.3]],
+      timeup: [[392, 0.14, 0], [330, 0.14, 0.13], [262, 0.26, 0.26]],
+    };
+    const notes = seqs[kind] || seqs.flip;
+    for (const [freq, dur, delay] of notes) {
+      const osc = matchAudio.createOscillator();
+      const gain = matchAudio.createGain();
+      osc.type = kind === 'miss' || kind === 'timeup' ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t + delay);
+      gain.gain.setValueAtTime(0.0001, t + delay);
+      gain.gain.exponentialRampToValueAtTime(0.042, t + delay + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      osc.connect(gain);
+      gain.connect(matchAudio.destination);
+      osc.start(t + delay);
+      osc.stop(t + delay + dur + 0.02);
+    }
+  } catch (err) { /* sound is a nice-to-have, never a blocker */ }
+}
+
+// One deal = the golden star pair + five different faces drawn from the other eight.
+function matchRoundKinds() {
+  const star = MATCH_KINDS.find((k) => k.id === MATCH_STAR_ID);
+  const others = shuffle(MATCH_KINDS.filter((k) => k.id !== MATCH_STAR_ID)).slice(0, MATCH_PAIRS - 1);
+  return [star, ...others];
+}
+
+// Score for a cleared board, 0..1:
+//   65% match points (combos and star pair), 25% time left, 10% tidy moves (full marks at 6 moves).
+function matchBoardScore({ points, moves, remaining }) {
+  const tidyMoves = Math.max(0, 16 - moves) * 20; // 200 at 6 moves, 0 at 16+
+  return r3(clamp(
+    0.65 * clamp(points / MATCH_POINTS_REF)
+    + 0.25 * clamp(remaining / MATCH_TIME_START)
+    + 0.10 * clamp(tidyMoves / 200)
+  ));
+}
+
+// 3-coin base tip + up to 9 coins for the score + an excellence bonus (0-3) = 3..15 coins.
+function matchCoins(score) {
+  if (!(score > 0)) return 0;
+  const merit = Math.round(score * 9) + (score >= 0.85 ? 3 : score >= 0.65 ? 2 : score >= 0.45 ? 1 : 0);
+  return 3 + Math.min(12, Math.max(0, merit));
+}
+
+function matchMascotLine({ started, pairs, combo, completed }) {
+  if (completed) return 'All six pairs! Not bad… okay, fine, I’m impressed. Collect your coins!';
+  if (!started) return 'Flip two cards, cutie. The clock starts when you do.';
+  if (combo >= MATCH_PEEK_AT_COMBO) return `Combo x${combo}! You’re on fire — not that I’m impressed or anything.`;
+  if (combo === 2) return 'Two in a row! One more unlocks Peek.';
+  if (pairs >= MATCH_PAIRS - 1) return 'One pair left. Don’t make me wait, slowpoke~';
+  if (pairs >= 3) return 'Halfway there. The clock’s still on your side.';
+  if (combo === 1) return 'Nice pair! Keep it going for a combo.';
+  return 'Take your time… actually, don’t. The clock is ticking~';
 }
 
 /**
- * Kuromi Match — a goth-cute memory-pairs mini-game on Rin's PC.
- * 12 cards (6 pairs of Kuromi-themed pictures); flip two at a time and match them all.
- * Reports onFinish({ score, bonus, cancelled, pairs, moves, seconds }).
+ * Kuromi Match — a goth-cute, timed memory-pairs mini-game on Rin's PC.
+ * 12 cards (6 pairs: the golden star pair + 5 random faces from 8 others). Flip two at a time;
+ * matches add time and build a combo, three in a row unlocks Peek, plus 2 Hints and 1 Shuffle.
+ * Reports onFinish({ score, bonus, cancelled, pairs, moves, seconds, timedOut, timeLeft, maxCombo }).
+ *   - cleared board: bonus = 3..15 coins, score = weighted performance (0..1)
+ *   - clock runs out: cancelled=false, timedOut=true, bonus=0, partial pairs/score
+ *   - closed early: cancelled=true, bonus=0, partial pairs/score
  */
 export function startKittyMatchGame({ onFinish } = {}) {
   closeMiniGame();
+
+  const timers = { flip: 0, hint: 0, peek: 0, pop: 0, shuffle: 0 };
+  const clearVisualTimers = () => {
+    for (const key of Object.keys(timers)) {
+      if (timers[key]) { clearTimeout(timers[key]); timers[key] = 0; }
+    }
+  };
 
   let deck = [];
   let cards = [];
   let flipped = [];
   let matched = new Set();
   let moves = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let points = 0;
   let lock = false;
   let startedAt = 0;
-  let flipTimer = 0;
+  let deadline = 0;
   let clockTimer = 0;
+  let hintsLeft = MATCH_HINTS;
+  let shufflesLeft = MATCH_SHUFFLES;
+  let peekReady = false;
+  let peekUsed = false;
+  let frozen = null; // { score, bonus, moves, seconds, remaining } once the board is cleared
+  let warned = new Set();
 
   const ui = buildOverlay({
     kind: 'match',
     eyebrow: 'Mini-game · Kuromi’s goth-cute card set',
     title: 'Kuromi Match',
-    instr: `Flip two cards at a time and find all ${MATCH_PAIRS} matching pairs from Kuromi’s goth-cute set. Clear the board in few moves to earn a bigger treat-coin tip!`,
+    instr: `Match all ${MATCH_PAIRS} pairs before the ${MATCH_TIME_START}s clock runs out. Every match adds +${MATCH_TIME_GAIN}s (+${MATCH_STAR_TIME_GAIN}s for the golden star pair) and builds a combo — three in a row unlocks Peek! You also get ${MATCH_HINTS} Hints and ${MATCH_SHUFFLES} Shuffle.`,
   });
 
   const game = {
@@ -917,150 +1050,503 @@ export function startKittyMatchGame({ onFinish } = {}) {
     card: ui.card,
     _finished: false,
     _tornDown: false,
-    _cleanup: () => { clearTimeout(flipTimer); clearInterval(clockTimer); },
+    _cleanup: () => {
+      clearInterval(clockTimer);
+      clockTimer = 0;
+      clearVisualTimers();
+    },
   };
 
   ui.body.innerHTML = `
-    <div class="mg-match-board" role="group" aria-label="Kuromi memory card board, ${MATCH_PAIRS * 2} cards"></div>
-    <p class="mg-progress mg-match-progress" role="status" aria-live="polite">
-      <span class="mg-progress-main">Pairs found: 0 / ${MATCH_PAIRS}</span>
-      <span class="mg-progress-tries">Moves: 0</span>
-    </p>
-    <div class="mg-actions">
-      <button class="mg-btn mg-btn-ghost mg-restart" type="button">Shuffle &amp; restart</button>
+    <div class="mg-match-hud">
+      <div class="mg-mascot" aria-hidden="true">${MATCH_MASCOT_SVG}</div>
+      <div class="mg-hud-main">
+        <div class="mg-time-row">
+          <span class="mg-time-label">Time</span>
+          <div class="mg-time-meter" role="progressbar" aria-label="Time remaining" aria-valuemin="0" aria-valuemax="${MATCH_TIME_START}" aria-valuenow="${MATCH_TIME_START}">
+            <span class="mg-time-fill"></span>
+          </div>
+          <span class="mg-time-num">${MATCH_TIME_START}s</span>
+        </div>
+        <div class="mg-stats">
+          <span class="mg-stat mg-stat-pairs">Pairs <b>0/${MATCH_PAIRS}</b></span>
+          <span class="mg-stat mg-stat-moves">Moves <b>0</b></span>
+          <span class="mg-stat mg-stat-combo">Combo <b>x1</b></span>
+          <span class="mg-stat mg-stat-points">Points <b>0</b></span>
+        </div>
+      </div>
+    </div>
+    <div class="mg-board-wrap">
+      <div class="mg-match-board" role="group" aria-label="Kuromi memory card board, ${MATCH_PAIRS * 2} cards"></div>
+      <div class="mg-combo-pop" aria-hidden="true"></div>
+    </div>
+    <div class="mg-powers" role="group" aria-label="Power-ups">
+      <button class="mg-power mg-power-peek" type="button" disabled>
+        <span class="mg-power-name">Peek</span>
+        <span class="mg-power-meta">Combo x${MATCH_PEEK_AT_COMBO}</span>
+      </button>
+      <button class="mg-power mg-power-hint" type="button">
+        <span class="mg-power-name">Hint</span>
+        <span class="mg-power-meta">${MATCH_HINTS} left</span>
+      </button>
+      <button class="mg-power mg-power-shuffle" type="button">
+        <span class="mg-power-name">Shuffle</span>
+        <span class="mg-power-meta">${MATCH_SHUFFLES} left</span>
+      </button>
+    </div>
+    <div class="mg-actions mg-match-actions">
       <button class="mg-btn mg-btn-primary mg-done" type="button" disabled>Done</button>
     </div>
-    <p class="mg-hint">Fewer moves, bigger tip: 9 moves or fewer earns the top tip of 3 coins.</p>`;
+    <p class="mg-mascot-line"><span class="mg-mascot-name">Kuromi</span><span class="mg-mascot-say"></span></p>
+    <p class="mg-hint"></p>
+    <p class="mg-sr" role="status" aria-live="polite" aria-atomic="true"></p>`;
 
+  const hudEl = ui.body.querySelector('.mg-match-hud');
   const board = ui.body.querySelector('.mg-match-board');
-  const progressEl = ui.body.querySelector('.mg-match-progress');
-  const progressMainEl = ui.body.querySelector('.mg-progress-main');
-  const progressMovesEl = ui.body.querySelector('.mg-progress-tries');
+  const popEl = ui.body.querySelector('.mg-combo-pop');
+  const timeMeter = ui.body.querySelector('.mg-time-meter');
+  const timeFill = ui.body.querySelector('.mg-time-fill');
+  const timeNum = ui.body.querySelector('.mg-time-num');
+  const pairsEl = ui.body.querySelector('.mg-stat-pairs b');
+  const movesEl = ui.body.querySelector('.mg-stat-moves b');
+  const comboEl = ui.body.querySelector('.mg-stat-combo b');
+  const comboStatEl = ui.body.querySelector('.mg-stat-combo');
+  const pointsEl = ui.body.querySelector('.mg-stat-points b');
+  const peekBtn = ui.body.querySelector('.mg-power-peek');
+  const peekMeta = peekBtn.querySelector('.mg-power-meta');
+  const hintBtn = ui.body.querySelector('.mg-power-hint');
+  const hintMeta = hintBtn.querySelector('.mg-power-meta');
+  const shuffleBtn = ui.body.querySelector('.mg-power-shuffle');
+  const shuffleMeta = shuffleBtn.querySelector('.mg-power-meta');
   const doneBtn = ui.body.querySelector('.mg-done');
-  const restartBtn = ui.body.querySelector('.mg-restart');
+  const mascotSayEl = ui.body.querySelector('.mg-mascot-say');
   const hintEl = ui.body.querySelector('.mg-hint');
+  const liveEl = ui.body.querySelector('[role="status"]');
 
   const isComplete = () => matched.size >= MATCH_PAIRS * 2;
+  const remainingMs = () => (deadline ? Math.max(0, deadline - Date.now()) : MATCH_TIME_START * 1000);
 
-  const formatClock = () => {
-    const secs = startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
-    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const announce = (message) => { liveEl.textContent = message; };
+
+  const updateTimerUI = (ms, secs) => {
+    const safeMs = Math.max(0, ms);
+    const ratio = clamp(safeMs / (MATCH_TIME_START * 1000));
+    timeFill.style.width = `${(ratio * 100).toFixed(2)}%`;
+    timeNum.textContent = `${Math.max(0, secs)}s`;
+    timeMeter.setAttribute('aria-valuenow', String(Math.max(0, secs)));
+    hudEl.classList.toggle('is-low', safeMs > 0 && safeMs <= 20000);
+    hudEl.classList.toggle('is-critical', safeMs > 0 && safeMs <= 8000);
+  };
+
+  const showPop = (text, tones = '') => {
+    if (timers.pop) { clearTimeout(timers.pop); timers.pop = 0; }
+    popEl.className = 'mg-combo-pop';
+    popEl.textContent = text;
+    // Restart the CSS animation even when two matches land back-to-back.
+    void popEl.offsetWidth;
+    popEl.classList.add('is-show', 'is-pop');
+    for (const tone of tones.split(' ')) if (tone) popEl.classList.add(tone);
+    timers.pop = setTimeout(() => {
+      timers.pop = 0;
+      if (!game._tornDown) popEl.className = 'mg-combo-pop';
+    }, 1000);
+  };
+
+  const updatePowers = () => {
+    const canUse = !lock && flipped.length === 0 && !frozen && !game._finished;
+    const cardsLeft = MATCH_PAIRS * 2 - matched.size;
+
+    peekBtn.disabled = !canUse || !peekReady || peekUsed;
+    peekBtn.classList.toggle('is-ready', canUse && peekReady && !peekUsed);
+    peekMeta.textContent = peekUsed ? 'Used' : peekReady ? 'Ready!' : `Combo x${MATCH_PEEK_AT_COMBO}`;
+    peekBtn.setAttribute('aria-label', peekUsed
+      ? 'Peek, already used'
+      : peekReady
+        ? 'Peek, ready — reveal all cards for a moment'
+        : `Peek, locked until a combo of ${MATCH_PEEK_AT_COMBO}`);
+
+    hintBtn.disabled = !canUse || hintsLeft <= 0;
+    hintMeta.textContent = hintsLeft > 0 ? `${hintsLeft} left` : 'Used';
+    hintBtn.setAttribute('aria-label', `Hint, reveal one matching pair, ${hintsLeft} ${hintsLeft === 1 ? 'use' : 'uses'} left`);
+
+    shuffleBtn.disabled = !canUse || shufflesLeft <= 0 || cardsLeft <= 2;
+    shuffleMeta.textContent = shufflesLeft > 0 ? `${shufflesLeft} left` : 'Used';
+    shuffleBtn.setAttribute('aria-label', `Shuffle the remaining cards, ${shufflesLeft} ${shufflesLeft === 1 ? 'use' : 'uses'} left`);
+
+    doneBtn.disabled = !frozen;
+    doneBtn.classList.toggle('is-ready', Boolean(frozen));
+    doneBtn.textContent = frozen ? `Collect ${frozen.bonus} coins` : 'Done';
+    doneBtn.setAttribute('aria-label', frozen ? `Collect ${frozen.bonus} treat coins and finish` : 'Done, match all pairs first');
   };
 
   const updateUI = () => {
     const pairs = matched.size / 2;
     const complete = isComplete();
-    progressMainEl.textContent = `Pairs found: ${pairs} / ${MATCH_PAIRS}`;
-    progressMovesEl.textContent = startedAt ? `Moves: ${moves} · ${formatClock()}` : `Moves: ${moves}`;
-    progressEl.classList.toggle('is-over', complete);
-    doneBtn.disabled = !complete;
-    doneBtn.classList.toggle('is-ready', complete);
-    doneBtn.textContent = complete ? 'Done — all matched!' : 'Done';
-    if (complete) {
-      hintEl.textContent = `All ${MATCH_PAIRS} pairs matched in ${moves} moves! Tap Done to collect your treat coins.`;
+
+    pairsEl.textContent = `${pairs}/${MATCH_PAIRS}`;
+    movesEl.textContent = String(moves);
+    comboEl.textContent = `x${Math.max(1, combo)}`;
+    comboStatEl.classList.toggle('is-hot', combo >= 2);
+    pointsEl.textContent = String(points);
+
+    if (frozen) {
+      mascotSayEl.textContent = matchMascotLine({ started: true, pairs, combo, completed: true });
+      hintEl.textContent = `Cleared in ${frozen.moves} ${frozen.moves === 1 ? 'move' : 'moves'} with ${frozen.remaining}s to spare — tap Collect for ${frozen.bonus} treat coins!`;
     } else {
-      const tip = matchTip(moves);
-      hintEl.textContent = `Moves so far: ${moves}. ${tip > 0 ? `A ${tip}-coin tip is still in reach if you keep it tidy.` : 'Tip: remember where you saw each of Kuromi’s cards.'}`;
+      mascotSayEl.textContent = matchMascotLine({ started: Boolean(startedAt), pairs, combo, completed: complete });
+      if (!startedAt) {
+        hintEl.textContent = 'The clock starts on your first flip. Fewer moves, faster clears and combos mean a bigger tip — up to 15 coins!';
+      } else if (combo > 0) {
+        hintEl.textContent = `Combo x${combo} alive — the next match is worth ${100 * (combo + 1)} points (${150 * (combo + 1)} for the golden star).`;
+      } else {
+        hintEl.textContent = 'A miss resets the combo, not your pairs. Next match is worth 100 points (150 for the golden star).';
+      }
     }
+    updatePowers();
   };
 
-  // Deal (or re-deal) the board: shuffle all 12 cards face down and reset the counters.
+  const drawFace = (kind) => `${kind.svg}${kind.id === MATCH_STAR_ID ? '<span class="mg-mcard-gem">★</span>' : ''}`;
+
+  // Deal a fresh board: the golden star pair + five random faces, all face down.
   const deal = () => {
-    clearTimeout(flipTimer);
-    clearInterval(clockTimer);
-    deck = shuffle(MATCH_KINDS.flatMap((k) => [k, k]));
+    clearVisualTimers();
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = 0; }
+    const kinds = matchRoundKinds();
+    deck = shuffle(kinds.flatMap((k) => [k, k]));
     flipped = [];
     matched = new Set();
     moves = 0;
+    combo = 0;
+    maxCombo = 0;
+    points = 0;
     lock = false;
     startedAt = 0;
-    board.innerHTML = deck.map((k, i) => `
-      <button class="mg-mcard" type="button" data-card="${i}" aria-label="Card ${i + 1}, face down">
+    deadline = 0;
+    hintsLeft = MATCH_HINTS;
+    shufflesLeft = MATCH_SHUFFLES;
+    peekReady = false;
+    peekUsed = false;
+    frozen = null;
+    warned = new Set();
+
+    board.innerHTML = deck.map((k, i) => {
+      const lucky = k.id === MATCH_STAR_ID;
+      return `
+      <button class="mg-mcard${lucky ? ' is-lucky' : ''}" type="button" data-card="${i}" aria-label="Card ${i + 1}, face down">
         <span class="mg-mcard-inner">
           <span class="mg-mcard-face mg-mcard-back" aria-hidden="true">${MATCH_BACK_EMBLEM}</span>
-          <span class="mg-mcard-face mg-mcard-front" aria-hidden="true">${k.svg}</span>
+          <span class="mg-mcard-face mg-mcard-front" aria-hidden="true">${drawFace(k)}</span>
         </span>
-      </button>`).join('');
+      </button>`;
+    }).join('');
     cards = Array.from(board.querySelectorAll('.mg-mcard'));
     board.classList.remove('is-over');
+    hudEl.classList.remove('is-low', 'is-critical');
+    popEl.className = 'mg-combo-pop';
+    popEl.textContent = '';
+    liveEl.textContent = '';
+    updateTimerUI(MATCH_TIME_START * 1000, MATCH_TIME_START);
     updateUI();
   };
 
+  const tick = () => {
+    if (game._finished || game._tornDown) return;
+    const ms = remainingMs();
+    const secs = Math.ceil(ms / 1000);
+    updateTimerUI(ms, secs);
+    if (ms <= 0) {
+      if (!frozen) finish(false, { timedOut: true });
+      return;
+    }
+    const mark = secs <= 10 ? 10 : secs <= 20 ? 20 : 30;
+    if (mark < 30 && !warned.has(mark)) {
+      warned.add(mark);
+      announce(mark === 10 ? 'Ten seconds left!' : mark === 20 ? 'Twenty seconds left.' : 'Thirty seconds left.');
+    }
+  };
+
   const startClock = () => {
-    if (startedAt) return;
+    if (startedAt || frozen || game._finished) return;
     startedAt = Date.now();
-    clockTimer = setInterval(() => { if (!game._finished && !game._tornDown) updateUI(); }, 500);
+    deadline = startedAt + MATCH_TIME_START * 1000;
+    warned = new Set();
+    tick();
+    announce(`Go! ${MATCH_TIME_START} seconds on the clock.`);
+    clockTimer = setInterval(tick, 100);
+  };
+
+  const extendTime = (seconds) => {
+    if (!startedAt || frozen) return;
+    deadline += seconds * 1000;
+    const ms = remainingMs();
+    updateTimerUI(ms, Math.ceil(ms / 1000));
+  };
+
+  const setCardAria = (i, faceUp) => {
+    const c = cards[i];
+    if (!c) return;
+    if (matched.has(i)) c.setAttribute('aria-label', `${deck[i].label}, matched`);
+    else c.setAttribute('aria-label', faceUp ? `Card ${i + 1}, ${deck[i].label}` : `Card ${i + 1}, face down`);
   };
 
   const flipBack = (a, b) => {
-    lock = false;
-    flipped = [];
     for (const i of [a, b]) {
       const c = cards[i];
       if (!c || matched.has(i)) continue;
-      c.classList.remove('is-flipped');
-      c.setAttribute('aria-label', `Card ${i + 1}, face down`);
+      c.classList.remove('is-flipped', 'is-mismatch');
+      setCardAria(i, false);
     }
   };
 
-  board.addEventListener('click', (e) => {
-    if (game._finished || lock) return;
-    const target = e.target instanceof Element ? e.target : null;
-    const btn = target ? target.closest('.mg-mcard') : null;
-    if (!btn || !board.contains(btn) || btn.disabled) return;
-    const idx = Number(btn.dataset.card);
+  const freezeWin = () => {
+    const remaining = Math.max(0, remainingMs() / 1000);
+    const score = matchBoardScore({ points, moves, remaining });
+    frozen = {
+      score,
+      bonus: matchCoins(score),
+      moves,
+      seconds: startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0,
+      remaining: Math.round(remaining),
+    };
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = 0; }
+    board.classList.add('is-over');
+    if (timers.pop) { clearTimeout(timers.pop); timers.pop = 0; }
+  };
+
+  const playCard = (idx) => {
+    if (game._finished || lock || frozen) return;
     if (!Number.isInteger(idx) || !deck[idx] || flipped.includes(idx) || matched.has(idx)) return;
+    const btn = cards[idx];
+    if (!btn || btn.disabled) return;
 
     startClock();
+    btn.classList.remove('is-mismatch');
     btn.classList.add('is-flipped');
-    btn.setAttribute('aria-label', `Card ${idx + 1}, ${deck[idx].label}`);
+    setCardAria(idx, true);
     flipped.push(idx);
+    matchSound('flip');
 
-    if (flipped.length < 2) return;
+    if (flipped.length < 2) {
+      updateUI();
+      return;
+    }
+
     moves += 1;
     const [a, b] = flipped;
     if (deck[a].id === deck[b].id) {
-      matched.add(a); matched.add(b);
+      matched.add(a);
+      matched.add(b);
       flipped = [];
+      combo += 1;
+      maxCombo = Math.max(maxCombo, combo);
+      const lucky = deck[a].id === MATCH_STAR_ID;
+      const gained = (lucky ? 150 : 100) * combo;
+      const timeGain = lucky ? MATCH_STAR_TIME_GAIN : MATCH_TIME_GAIN;
+      points += gained;
+      extendTime(timeGain);
+
+      let unlockedPeek = false;
+      if (combo >= MATCH_PEEK_AT_COMBO && !peekReady && !peekUsed) {
+        peekReady = true;
+        unlockedPeek = true;
+      }
+
       for (const i of [a, b]) {
         cards[i].classList.add('is-matched');
         cards[i].disabled = true;
+        setCardAria(i, true);
       }
+
+      const complete = isComplete();
+      if (complete) freezeWin();
       updateUI();
-      if (isComplete()) finish(false);
-    } else {
-      lock = true;
-      updateUI();
-      flipTimer = setTimeout(() => {
-        if (game._finished || game._tornDown) return;
-        flipBack(a, b);
-        updateUI();
-      }, 820);
+
+      const secondsLeft = Math.ceil(remainingMs() / 1000);
+      if (complete) {
+        matchSound('star', Math.max(combo, 3));
+        showPop(`All 6 pairs! ${frozen.bonus} coins`, 'is-win is-star');
+        announce(`Board cleared in ${moves} moves! Score ${Math.round(frozen.score * 100)} percent, ${frozen.bonus} treat coins earned. Press Collect to finish.`);
+        requestAnimationFrame(() => {
+          if (!game._finished && !game._tornDown && !doneBtn.disabled) {
+            try { doneBtn.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+          }
+        });
+      } else {
+        const popBits = [];
+        if (combo >= 2) popBits.push(`Combo x${combo}!`);
+        if (combo === 1) popBits.push(lucky ? `Lucky pair! +${gained}` : `+${gained}`);
+        else popBits.push(`+${gained}`);
+        if (lucky) popBits.push(`★ +${timeGain}s`);
+        showPop(popBits.join(' '), lucky ? 'is-star' : '');
+        matchSound(lucky ? 'star' : 'match', combo);
+        const extra = unlockedPeek ? ' Peek unlocked — press Peek to reveal every card for a moment!' : '';
+        announce(`Match! ${deck[a].label}. Combo x${combo}. ${timeGain} seconds added, ${secondsLeft} seconds left.${extra}`);
+      }
+      return;
     }
+
+    // Mismatch: reset the combo, wiggle both cards, then turn them back over.
+    lock = true;
+    combo = 0;
+    for (const i of [a, b]) cards[i].classList.add('is-mismatch');
+    matchSound('miss');
+    updateUI();
+    mascotSayEl.textContent = 'Oof, no match. Combo reset — shake it off!';
+    announce(`No match. Combo reset. ${moves} moves so far.`);
+    timers.flip = setTimeout(() => {
+      timers.flip = 0;
+      if (game._finished || game._tornDown || frozen) return;
+      flipBack(a, b);
+      flipped = [];
+      lock = false;
+      updateUI();
+    }, MATCH_FLIP_BACK_MS);
+  };
+
+  board.addEventListener('click', (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const btn = target ? target.closest('.mg-mcard') : null;
+    if (!btn || !board.contains(btn)) return;
+    playCard(Number(btn.dataset.card));
   });
 
-  const finish = (cancelled) => {
+  const revealHint = () => {
+    if (game._finished || lock || frozen || flipped.length > 0 || hintsLeft <= 0) return;
+    startClock();
+    hintsLeft -= 1;
+    const pool = [];
+    for (let i = 0; i < deck.length; i += 1) if (!matched.has(i)) pool.push(i);
+    shuffle(pool);
+    const a = pool[0];
+    const b = pool.find((i) => i !== a && deck[i].id === deck[a].id);
+    if (a === undefined || b === undefined) return;
+
+    lock = true;
+    for (const i of [a, b]) {
+      cards[i].classList.add('is-flipped', 'is-hint');
+      setCardAria(i, true);
+    }
+    matchSound('power');
+    showPop('Hint!', 'is-power');
+    updateUI();
+    mascotSayEl.textContent = `Psst — cards ${a + 1} and ${b + 1} are a pair. You didn’t hear it from me.`;
+    announce(`Hint: cards ${a + 1} and ${b + 1} match — ${deck[a].label}.`);
+    timers.hint = setTimeout(() => {
+      timers.hint = 0;
+      if (game._finished || game._tornDown || frozen) return;
+      flipBack(a, b);
+      for (const i of [a, b]) cards[i].classList.remove('is-hint');
+      lock = false;
+      updateUI();
+      announce('Hint hidden. Back to the hunt.');
+    }, MATCH_HINT_MS);
+  };
+
+  const revealAll = () => {
+    if (game._finished || lock || frozen || flipped.length > 0 || !peekReady || peekUsed) return;
+    startClock();
+    peekUsed = true;
+    lock = true;
+    const hidden = [];
+    for (let i = 0; i < deck.length; i += 1) {
+      if (matched.has(i)) continue;
+      hidden.push(i);
+      cards[i].classList.add('is-flipped', 'is-peek');
+      setCardAria(i, true);
+    }
+    matchSound('power');
+    showPop('Peek!', 'is-power');
+    updateUI();
+    mascotSayEl.textContent = 'Peek! Memorise fast — they hide again in a moment.';
+    announce('Peek! All remaining cards are revealed for a moment.');
+    timers.peek = setTimeout(() => {
+      timers.peek = 0;
+      if (game._finished || game._tornDown || frozen) return;
+      for (const i of hidden) {
+        if (matched.has(i)) continue;
+        cards[i].classList.remove('is-flipped', 'is-peek');
+        setCardAria(i, false);
+      }
+      lock = false;
+      updateUI();
+      announce('Peek over. Back to the hunt.');
+    }, MATCH_PEEK_MS);
+  };
+
+  const shuffleRemaining = () => {
+    if (game._finished || lock || frozen || flipped.length > 0 || shufflesLeft <= 0) return;
+    const slots = [];
+    for (let i = 0; i < deck.length; i += 1) if (!matched.has(i)) slots.push(i);
+    if (slots.length <= 2) return;
+    startClock();
+    shufflesLeft -= 1;
+    lock = true;
+    if (timers.flip) { clearTimeout(timers.flip); timers.flip = 0; }
+    for (const i of slots) {
+      cards[i].classList.remove('is-flipped', 'is-mismatch');
+      cards[i].classList.add('is-shuffling');
+      setCardAria(i, false);
+    }
+    matchSound('power');
+    showPop('Shuffle!', 'is-power');
+    updateUI();
+    announce('Shuffling the remaining cards.');
+    timers.shuffle = setTimeout(() => {
+      timers.shuffle = 0;
+      if (game._finished || game._tornDown || frozen) return;
+      const kinds = shuffle(slots.map((i) => deck[i]));
+      slots.forEach((slot, n) => {
+        deck[slot] = kinds[n];
+        const lucky = deck[slot].id === MATCH_STAR_ID;
+        cards[slot].classList.toggle('is-lucky', lucky);
+        cards[slot].classList.remove('is-shuffling');
+        const front = cards[slot].querySelector('.mg-mcard-front');
+        if (front) front.innerHTML = drawFace(deck[slot]);
+        setCardAria(slot, false);
+      });
+      lock = false;
+      updateUI();
+      mascotSayEl.textContent = 'Fresh positions, same cute faces. Go get ’em!';
+      announce('Cards shuffled. Same faces, new places.');
+    }, MATCH_SHUFFLE_MS);
+  };
+
+  const finish = (cancelled = false, opts = {}) => {
     if (game._finished) return;
     game._finished = true;
     const isCancelled = Boolean(cancelled);
+    const timedOut = Boolean(opts.timedOut) && !isCancelled;
     const pairs = matched.size / 2;
-    const complete = pairs >= MATCH_PAIRS;
+    const complete = !isCancelled && !timedOut && pairs >= MATCH_PAIRS && Boolean(frozen);
     const seconds = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
-    const bonus = (!isCancelled && complete) ? matchTip(moves) : 0;
-    teardown(game);      // (the cleanup above clears the flip-back timer and the clock)
+    const timeLeft = complete ? frozen.remaining : Math.max(0, Math.ceil(remainingMs() / 1000));
+    const score = complete ? frozen.score : r3(pairs / MATCH_PAIRS);
+    const bonus = complete ? frozen.bonus : 0;
+    const wasTimedOut = timedOut && !complete;
+    if (wasTimedOut) matchSound('timeup');
+    teardown(game); // cleanup clears the flip-back timer, hint/peek/shuffle timers and the clock
     notify(onFinish, {
-      score: r3(pairs / MATCH_PAIRS),
+      score,
       bonus,
       cancelled: isCancelled,
       pairs,
       moves,
       seconds,
+      timedOut: wasTimedOut,
+      timeLeft: wasTimedOut ? 0 : timeLeft,
+      maxCombo,
     });
   };
 
   game.cancel = () => finish(true);
-  restartBtn.addEventListener('click', () => { if (!game._finished) deal(); });
-  doneBtn.addEventListener('click', () => { if (!game._finished && isComplete()) finish(false); });
+  hintBtn.addEventListener('click', revealHint);
+  peekBtn.addEventListener('click', revealAll);
+  shuffleBtn.addEventListener('click', shuffleRemaining);
+  doneBtn.addEventListener('click', () => {
+    if (game._finished || !frozen) return;
+    matchSound('win');
+    finish(false);
+  });
   ui.closeBtn.addEventListener('click', () => game.cancel());
 
   deal();

@@ -55,6 +55,18 @@ export const ROOMS = {
       'He sulks for ten minutes after a bath, then falls asleep in the warm towel. Every single time.',
     ],
   },
+  park: {
+    id: 'park',
+    name: 'Maplewood Park',
+    short: 'Park',
+    tagline: 'Sunny grass, a duck pond and whoever is out for a walk today',
+    blurb: 'A sunny little park around the corner: soft grass, a winding path, blossom trees, a duck pond, a bench and Mochi trotting along on his harness. Whoever you meet today is a roll of the dice.',
+    danai: [
+      'Maplewood Park in the daytime is the best. Mochi walks the path like he owns it.',
+      'I bring Mochi here to meet the neighbours. Everyone has an animal and a story.',
+      'If you chat with someone on a few different days you become friends — then you can invite them home!',
+    ],
+  },
 };
 
 export const ROOM_ORDER = ['living', 'kitchen', 'bedroom', 'bathroom'];
@@ -227,6 +239,26 @@ export const FURNITURE = [
     note: 'A sparkly little tiara for the undisputed ruler of the flat.',
     effect: ['Dress-up outfit', 'Wear it from the wardrobe'],
   },
+  {
+    id: 'wear-bee', name: 'Bumblebee costume', price: 44, tone: 'wear', catWear: true,
+    note: 'Butter-yellow and chocolate stripes, see-through wings, bobbing antennae and the tiniest stinger.',
+    effect: ['Dress-up outfit', 'Wear it from the wardrobe'],
+  },
+  {
+    id: 'wear-berry', name: 'Strawberry beret', price: 36, tone: 'wear', catWear: true,
+    note: 'A berry-red beret scattered with golden seeds and topped with a crown of little green leaves.',
+    effect: ['Dress-up outfit', 'Wear it from the wardrobe'],
+  },
+  {
+    id: 'wear-nightcap', name: 'Starry nightcap', price: 32, tone: 'wear', catWear: true,
+    note: 'A lilac sleeping cap that flops back behind his ears, trimmed in cream fluff with a pom-pom and golden stars.',
+    effect: ['Dress-up outfit', 'Wear it from the wardrobe'],
+  },
+  {
+    id: 'wear-daisy', name: 'Daisy crown', price: 42, tone: 'wear', catWear: true,
+    note: 'A ring of seven hand-made daisies with sunny centres and tiny leaves. Mochi, king of the meadow.',
+    effect: ['Dress-up outfit', 'Wear it from the wardrobe'],
+  },
 ];
 
 /* ---------- outfits Mochi can wear (bought in the market, put on at the wardrobe) ---------- */
@@ -243,6 +275,10 @@ export const CAT_WEAR = [
   { id: 'wear-scarf', name: 'Pastel winter scarf' },
   { id: 'wear-glasses', name: 'Heart glasses' },
   { id: 'wear-crown', name: 'Princess tiara' },
+  { id: 'wear-bee', name: 'Bumblebee costume' },
+  { id: 'wear-berry', name: 'Strawberry beret' },
+  { id: 'wear-nightcap', name: 'Starry nightcap' },
+  { id: 'wear-daisy', name: 'Daisy crown' },
 ];
 
 /* ---------- Mochi's look (fur, eyes and nose, chosen at Rin's wardrobe) ----------
@@ -341,8 +377,10 @@ export function catLookValue(group, id) {
 }
 
 /* ---------- Rin's look (chosen on the welcome card or at the bedroom wardrobe) ----------
-   Group ids stay stable (skin, hairColor, hair, top, bottom, accessory).
-   Defaults: porcelain skin, long bubblegum-pink hair, candy-pink top, pink pleated skirt and a big kitty bow. */
+   Group ids stay stable (skin, hairColor, hair, top, bottom, shoes, socks, accessory).
+   Defaults: porcelain skin, soft-black long wavy hair, candy-pink top, pink pleated skirt,
+   pink Mary Janes, white knee socks and a big pink kitty bow.
+   Newer groups may carry extra colour hints (hex2 / accent / stripe) for the 3D wardrobe; they are optional. */
 
 export const DANAI_LOOKS = {
   skin: [
@@ -380,6 +418,8 @@ export const DANAI_LOOKS = {
     { id: 'lemon', name: 'Butter yellow', hex: '#ffe98a' },
     { id: 'cherry', name: 'Cherry red', hex: '#ff5f8f' },
     { id: 'cream', name: 'Vanilla cream', hex: '#fff0e0' },
+    { id: 'sailor', name: 'Navy sailor top', hex: '#2f3a66', accent: '#ffffff' },
+    { id: 'strawberry', name: 'Strawberry print', hex: '#ff5f7a', accent: '#fff5fa' },
   ],
   bottom: [
     { id: 'pinkSkirt', name: 'Pink pleated skirt', hex: '#ff9ecb', stripe: '#fff5fa' },
@@ -388,6 +428,22 @@ export const DANAI_LOOKS = {
     { id: 'mint', name: 'Mint skirt', hex: '#a8ead0', stripe: '#ffffff' },
     { id: 'red', name: 'Cherry skirt', hex: '#e8324a', stripe: '#fff5fa' },
     { id: 'sky', name: 'Sky skirt', hex: '#9cc9f2', stripe: '#ffffff' },
+  ],
+  shoes: [
+    { id: 'maryJanes', name: 'Pink Mary Janes', hex: '#ff7eb3', hex2: '#fff5fa' },
+    { id: 'pinkSneakers', name: 'Pink sneakers', hex: '#ff9ecb', hex2: '#ffffff' },
+    { id: 'bunnySlippers', name: 'Bunny slippers', hex: '#fff4fa', hex2: '#ffb3d1' },
+    { id: 'rainBoots', name: 'Pastel rain boots', hex: '#a9dcff', hex2: '#fff5fa' },
+    { id: 'balletFlats', name: 'Ballet flats', hex: '#ffc4dd', hex2: '#ff8fbd' },
+    { id: 'platforms', name: 'Chunky platforms', hex: '#ff9ecb', hex2: '#3a2e3a' },
+    { id: 'sandals', name: 'Pink sandals', hex: '#ff8fbd', hex2: '#ffd1e3' },
+  ],
+  socks: [
+    { id: 'whiteKnee', name: 'White knee socks', hex: '#fffafc', hex2: '#ffd1e3' },
+    { id: 'pinkFrilly', name: 'Frilly ankle socks', hex: '#ffc4dd', hex2: '#ffffff' },
+    { id: 'blackTights', name: 'Black tights', hex: '#2a2228', hex2: '#2a2228' },
+    { id: 'striped', name: 'Striped thigh-highs', hex: '#fff5fa', hex2: '#ff8fbd' },
+    { id: 'bare', name: 'Bare legs', hex: '#ffd9c7', hex2: '#ffd9c7' },
   ],
   accessory: [
     { id: 'bow', name: 'Big pink kitty bow', hex: '#ff5fa2' },
@@ -398,11 +454,13 @@ export const DANAI_LOOKS = {
     { id: 'headscarf', name: 'Pastel headscarf', hex: '#ffd1e3' },
     { id: 'sunhat', name: 'Sunny straw hat', hex: '#ffe2a8' },
     { id: 'hoops', name: 'Hoop earrings', hex: '#ffcf7a' },
+    { id: 'beanie', name: 'Pastel knit beanie', hex: '#ffc4dd', hex2: '#fff5fa' },
+    { id: 'starClips', name: 'Star hair clips', hex: '#ffe98a', hex2: '#ffb3d1' },
     { id: 'none', name: 'No accessory', hex: '#ff9ecb' },
   ],
 };
 
-export const DANAI_DEFAULT_LOOK = { skin: 'porcelain', hair: 'long', hairColor: 'black', top: 'pink', bottom: 'pinkSkirt', accessory: 'bow' };
+export const DANAI_DEFAULT_LOOK = { skin: 'porcelain', hair: 'long', hairColor: 'black', top: 'pink', bottom: 'pinkSkirt', shoes: 'maryJanes', socks: 'whiteKnee', accessory: 'bow' };
 
 export function danaiLookValue(group, id) {
   const list = DANAI_LOOKS[group] || [];

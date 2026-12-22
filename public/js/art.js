@@ -480,6 +480,9 @@ export const ICONS = {
 
   living: svg('<path d="M5 11V8.2A2.2 2.2 0 0 1 7.2 6h9.6A2.2 2.2 0 0 1 19 8.2V11"/><path d="M3.5 12.2a2 2 0 0 1 4 0V15h9v-2.8a2 2 0 0 1 4 0v5.3H3.5z"/><path d="M5.5 18v2M18.5 18v2"/>'),
   call: svg('<path d="M4 10.2v3.6h3.2l6.3 4.2V6L7.2 10.2z"/><path d="M16.6 9.2a4 4 0 0 1 0 5.6M18.8 7a7 7 0 0 1 0 10"/><path d="M7.2 13.8l1.1 4.2h2.2l-.9-3.6"/>'),
+  park: svg('<path d="M12 21v-5.5"/><path d="M6.3 15.5a4.1 4.1 0 0 1 .5-8 5.2 5.2 0 0 1 10-.9 4.4 4.4 0 0 1 1 8.9z"/><path d="M9.6 21h4.8"/>'),
+  phone: svg('<rect x="6.6" y="2.6" width="10.8" height="18.8" rx="2.6"/><path d="M10.2 5.2h3.6"/><circle cx="12" cy="18" r=".9" fill="currentColor" stroke="none"/>'),
+  gift: svg('<rect x="3.6" y="9.2" width="16.8" height="11.4" rx="2"/><path d="M3.6 13h16.8M12 9.2v11.4"/><path d="M12 9.2c-1.4-3-4.6-3.4-5-1.6-.4 1.6 2.2 2 5 1.6zM12 9.2c1.4-3 4.6-3.4 5-1.6.4 1.6-2.2 2-5 1.6z"/>'),
   kitchen: svg('<path d="M4 10h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M20 11h1.2a2.3 2.3 0 0 1 0 4.6H20"/><path d="M9 6.5c0-1.2 1-1.6 1-2.8M13 6.5c0-1.2 1-1.6 1-2.8"/>'),
   bedroom: svg('<path d="M3 18V7"/><path d="M3 15h18v3"/><path d="M21 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H11V15"/><circle cx="7.3" cy="11.6" r="1.8"/>'),
   clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
@@ -521,6 +524,7 @@ export const ITEM_EMOJI = {
   'kitty-plush': '🧸',
   'wear-bandana': '🎀', 'wear-bowtie': '🎀', 'wear-flower': '🌸', 'wear-sailor': '🧢', 'wear-sweater': '🧶', 'wear-party': '🎉',
   'wear-bell': '🔔', 'wear-scarf': '🧣', 'wear-glasses': '💖', 'wear-crown': '👑',
+  'wear-bee': '🐝', 'wear-berry': '🍓', 'wear-nightcap': '🌙', 'wear-daisy': '🌼',
 };
 
 export const ITEM_ART = {
@@ -541,3 +545,152 @@ export const TOY_ART = {
   puzzle: `<svg viewBox="0 0 80 80"><rect x="14" y="18" width="52" height="46" rx="9" fill="#cdb4f6" stroke="#5a2f4a" stroke-width="4"/><rect x="23" y="27" width="34" height="28" rx="5" fill="#ff8fbd"/><circle cx="32" cy="37" r="5" fill="#ffe680"/><circle cx="48" cy="37" r="5" fill="#fff7fb"/><circle cx="40" cy="47" r="5" fill="#ff3d6e"/><path d="M14 32H9M66 48h5" stroke="#5a2f4a" stroke-width="4" stroke-linecap="round"/><path d="M28 14l6-5M52 14l-6-5" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/></svg>`,
   bubbles: `<svg viewBox="0 0 80 80"><circle cx="28" cy="30" r="14" fill="rgba(255,143,189,.55)" stroke="#5a2f4a" stroke-width="3.5"/><circle cx="54" cy="22" r="8" fill="rgba(255,230,128,.78)" stroke="#5a2f4a" stroke-width="3.5"/><circle cx="52" cy="50" r="16" fill="rgba(169,220,255,.5)" stroke="#5a2f4a" stroke-width="3.5"/><circle cx="26" cy="56" r="8" fill="rgba(205,180,246,.75)" stroke="#5a2f4a" stroke-width="3.5"/><path d="M23 25a5 5 0 0 1 5-5M47 46a6 6 0 0 1 5-4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
 };
+
+/* ---------- Noya (day-2 visitor: cute girl in a Kuromi-style black and purple hood with a
+   pink skull, long jester tips with pom-poms, lilac-pink hair, purple dress, striped stockings,
+   pink boots and a ribboned box of heart chocolates). Same 150x276 portrait as Rin. ---------- */
+
+export function noyaSvg() {
+  return `
+<svg viewBox="0 0 150 276" role="img" aria-label="Noya, a cheerful girl in a cute Kuromi-style black and purple hood with a pink skull and pom-pom jester tips, a purple dress and pink boots, holding a box of heart chocolates">
+  <ellipse cx="75" cy="267" rx="46" ry="7.5" fill="rgba(90,47,74,.22)"/>
+  <g class="noya-body">
+    <!-- jester tips with pink pom-poms -->
+    <path d="M50 56 C32 48 20 30 17 12 C31 16 46 28 58 44 Z" fill="#241b2e" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M100 56 C118 48 130 30 133 12 C119 16 104 28 92 44 Z" fill="#241b2e" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <circle cx="17" cy="12" r="10" fill="#ff79b8" stroke="${INK}" stroke-width="4.2"/>
+    <circle cx="133" cy="12" r="10" fill="#ff79b8" stroke="${INK}" stroke-width="4.2"/>
+    <circle cx="14" cy="9" r="3" fill="#ffd1e6"/>
+    <circle cx="130" cy="9" r="3" fill="#ffd1e6"/>
+
+    <!-- striped stockings -->
+    <path d="M56 206 L56 240 M94 206 L94 240" stroke="#2c2139" stroke-width="17" stroke-linecap="round"/>
+    <path d="M56 217 L56 221 M56 229 L56 233 M94 217 L94 221 M94 229 L94 233" stroke="#7f51c9" stroke-width="17" stroke-linecap="round"/>
+    <!-- pink boots -->
+    <path d="M45 238 h22 v14 c8 2 12 6 11 11 H43 c-3 0-4 -3 -3 -7 z" fill="#ff79b8" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M83 238 h22 l5 18 c1 4 0 7 -3 7 H82 c-1 -5 3 -9 11 -11 z" fill="#ff79b8" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M42 258 h38 M80 258 h38" stroke="#fff6fb" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- purple skirt with black peplum and pink frill -->
+    <path d="M52 170 C44 184 34 198 29 213 C48 221 102 221 121 213 C116 198 106 184 98 170 Z" fill="#7f51c9" stroke="${INK}" stroke-width="4.8" stroke-linejoin="round"/>
+    <path d="M38 198 C34 203 31 208 29 213 C48 221 102 221 121 213 C119 208 116 203 112 198 C96 206 54 206 38 198 Z" fill="#241b2e" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M31 212 C50 220 100 220 119 212" fill="none" stroke="#ff9ecb" stroke-width="5" stroke-linecap="round"/>
+    <path d="M75 174 L75 214" stroke="#ffc2de" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+    <path d="M64 176 L58 214 M86 176 L92 214" stroke="#ffc2de" stroke-width="2.5" stroke-linecap="round" opacity=".65"/>
+
+    <!-- black bodice with purple panel and collar bow -->
+    <path d="M54 140 C52 156 52 166 52 172 C62 178 88 178 98 172 C98 166 98 156 96 140 Z" fill="#241b2e" stroke="${INK}" stroke-width="4.8" stroke-linejoin="round"/>
+    <path d="M67 146 C66 156 66 168 67 174 C72 176 78 176 83 174 C84 168 84 156 83 146 Z" fill="#7f51c9"/>
+    <circle cx="75" cy="157" r="2.6" fill="#ffc2de"/><circle cx="75" cy="166" r="2.6" fill="#ffc2de"/>
+    <path d="M75 143 C67 135 56 136 57 143 C58 150 68 148 75 143 Z" fill="#ff79b8" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/>
+    <path d="M75 143 C83 135 94 136 93 143 C92 150 82 148 75 143 Z" fill="#ff79b8" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/>
+    <circle cx="75" cy="143" r="4.4" fill="#f24f9c" stroke="${INK}" stroke-width="3"/>
+
+    <!-- arms: puffed sleeves and long black gloves with pink cuffs -->
+    <path d="M54 148 C42 152 36 166 38 180" fill="none" stroke="#241b2e" stroke-width="16" stroke-linecap="round"/>
+    <path d="M38 180 C36 190 36 198 38 206" fill="none" stroke="#241b2e" stroke-width="14" stroke-linecap="round"/>
+    <path d="M34 194 L42 195" stroke="#ff79b8" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="38" cy="210" r="7.5" fill="#ffe3d4" stroke="${INK}" stroke-width="3.8"/>
+    <path d="M96 148 C110 146 120 136 124 122" fill="none" stroke="#241b2e" stroke-width="16" stroke-linecap="round"/>
+    <path d="M114 136 L121 141" stroke="#ff79b8" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="127" cy="117" r="8" fill="#ffe3d4" stroke="${INK}" stroke-width="3.8"/>
+    <path d="M116 116 l8 -3 M120 108 l-2 8" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- heart chocolate box held in her hand -->
+    <g transform="rotate(-8 52 206)">
+      <rect x="30" y="198" width="46" height="25" rx="4" fill="#7f51c9" stroke="${INK}" stroke-width="4"/>
+      <rect x="34" y="194" width="38" height="8" rx="3" fill="#fff1f7" stroke="${INK}" stroke-width="3.4"/>
+      <path d="M47 204 c-5 -5 -11 0 -6 4 l6 5 l6 -5 c5 -4 -1 -9 -6 -4 z" fill="#ff79b8" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M64 204 c-3.4 -3.4 -7.4 0 -4 2.6 l4 3.4 l4 -3.4 c3.4 -2.6 -0.6 -6 -4 -2.6 z" fill="#7a4632" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M53 197 c-4 -6 6 -6 2 1 M55 197 c5 -5 8 3 1 1" fill="none" stroke="#ffc2de" stroke-width="3.2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Kuromi hood back -->
+    <path d="M34 104 C27 70 44 42 75 42 C106 42 123 70 116 104 C114 118 110 128 103 136 C99 124 97 112 98 100 L52 100 C53 112 51 124 47 136 C40 128 36 118 34 104 Z" fill="#241b2e" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+    <!-- lilac-pink side locks -->
+    <path d="M49 104 C44 118 44 132 48 146 C55 138 56 122 56 108 Z" fill="#f4b3e0" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M101 104 C106 118 106 132 102 146 C95 138 94 122 94 108 Z" fill="#f4b3e0" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <!-- face -->
+    <ellipse cx="75" cy="110" rx="29" ry="32" fill="#ffe3d4" stroke="${INK}" stroke-width="4.8"/>
+    <!-- fringe -->
+    <path d="M49 100 C50 86 60 80 75 82 C90 80 100 86 101 100 C94 94 86 92 80 94 C72 90 58 92 49 100 Z" fill="#f4b3e0" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <!-- big sparkly violet eyes -->
+    <ellipse cx="62" cy="113" rx="7.6" ry="9.6" fill="#fff8fc" stroke="${INK}" stroke-width="3"/>
+    <circle cx="62.6" cy="114" r="6.4" fill="#8f52da"/><circle cx="62.6" cy="115" r="3.4" fill="#2a1440"/>
+    <circle cx="60" cy="110.6" r="2.4" fill="#fff"/><circle cx="65" cy="117" r="1.2" fill="#fff"/>
+    <ellipse cx="88" cy="113" rx="7.6" ry="9.6" fill="#fff8fc" stroke="${INK}" stroke-width="3"/>
+    <circle cx="87.4" cy="114" r="6.4" fill="#8f52da"/><circle cx="87.4" cy="115" r="3.4" fill="#2a1440"/>
+    <circle cx="84.8" cy="110.6" r="2.4" fill="#fff"/><circle cx="89.8" cy="117" r="1.2" fill="#fff"/>
+    <path d="M53 105 Q62 98 71 105 M79 105 Q88 98 97 105" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M69 104 l-2 -4 M81 104 l2 -4" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+    <!-- blush, nose, happy smile -->
+    <ellipse cx="52" cy="125" rx="6" ry="3.6" fill="#ff8fb6" opacity=".55"/>
+    <ellipse cx="98" cy="125" rx="6" ry="3.6" fill="#ff8fb6" opacity=".55"/>
+    <path d="M73 127 Q75 129 77 127" fill="none" stroke="#cf8686" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M67 132 Q75 133 83 132 Q80 142 75 142 Q70 142 67 132 Z" fill="#b8496c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M71 139 Q75 136 79 139" fill="none" stroke="#ff9ab8" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- scalloped trim framing the face -->
+    <path d="M48 96 C52 86 60 82 68 84 M82 84 C90 82 98 86 102 96" fill="none" stroke="#7f51c9" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/>
+    <!-- pink skull emblem on the hood -->
+    <g transform="translate(75 62)">
+      <path d="M-11 1 C-11 -8 -5 -12 0 -12 C5 -12 11 -8 11 1 C11 6 8 8 6 9 L6 13 L-6 13 L-6 9 C-8 8 -11 6 -11 1 Z" fill="#ff79b8" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/>
+      <ellipse cx="-4.2" cy="0" rx="2.8" ry="3.4" fill="#241b2e"/><ellipse cx="4.2" cy="0" rx="2.8" ry="3.4" fill="#241b2e"/>
+      <path d="M0 4 l-1.8 3 h3.6 Z" fill="#241b2e"/>
+      <path d="M-3 10 v3 M0 10 v3 M3 10 v3" stroke="#241b2e" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M-15 -1 c-5 -5 -10 -1 -6 3 c-4 2 -1 6 3 3 M15 -1 c5 -5 10 -1 6 3 c4 2 1 6 -3 3" fill="none" stroke="#f24f9c" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>`;
+}
+
+/* ---------- Noya's gift: an open lilac box of heart chocolates with a ribbon ---------- */
+
+export function heartChocolatesSvg() {
+  return `
+<svg viewBox="0 0 140 122" role="img" aria-label="An open lilac gift box filled with pink, milk and white heart chocolates, tied with a bow">
+  <ellipse cx="70" cy="110" rx="52" ry="8" fill="rgba(90,47,74,.18)"/>
+  <!-- open lid tilted behind -->
+  <g transform="rotate(-9 70 30)">
+    <rect x="34" y="8" width="72" height="30" rx="7" fill="#f24f9c" stroke="${INK}" stroke-width="4.5"/>
+    <rect x="40" y="14" width="60" height="18" rx="4" fill="none" stroke="#ffc2de" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>
+    <path d="M70 8 v30" stroke="#ffc2de" stroke-width="7"/>
+    <path d="M70 26 c-12 -12 -24 0 -10 7 M70 26 c12 -12 24 0 10 7" fill="none" stroke="#ffc2de" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <!-- box tray -->
+  <rect x="22" y="48" width="96" height="20" rx="6" fill="#fff1f7" stroke="${INK}" stroke-width="4.5"/>
+  <rect x="22" y="58" width="96" height="44" rx="8" fill="#7f51c9" stroke="${INK}" stroke-width="4.5"/>
+  <rect x="22" y="58" width="96" height="12" fill="#9a6ee0"/>
+  <path d="M22 62 h96" stroke="${INK}" stroke-width="3.5"/>
+  <!-- ribbon and bow on the front -->
+  <path d="M70 70 v32" stroke="#ff79b8" stroke-width="10"/>
+  <path d="M70 70 v32" stroke="#ffc2de" stroke-width="3" stroke-dasharray="3 5"/>
+  <path d="M70 74 c-16 -14 -30 2 -12 8 M70 74 c16 -14 30 2 12 8" fill="#ff79b8" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="70" cy="76" r="6" fill="#f24f9c" stroke="${INK}" stroke-width="3.5"/>
+  <!-- heart chocolates -->
+  ${[
+    [42, 47, '#7a4632', -12], [66, 43, '#ff8fc0', 4], [90, 47, '#fff2f6', 14],
+    [54, 54, '#a968d6', -4], [79, 54, '#7a4632', 8], [100, 54, '#ff8fc0', -16],
+  ].map(([x, y, fill, rot]) => `<g transform="rotate(${rot} ${x} ${y})"><path d="M${x} ${y + 8} c-12 -9 -10 -17 -3 -17 c2 0 3 1 3 2 c0 -1 1 -2 3 -2 c7 0 9 8 -3 17 z" fill="${fill}" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/><ellipse cx="${x - 3.5}" cy="${y - 4}" rx="2" ry="3" fill="rgba(255,255,255,.55)"/></g>`).join('')}
+  <!-- sparkles -->
+  <path d="M118 20 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z" fill="#ffe680"/>
+  <path d="M16 34 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z" fill="#ff9ecb"/>
+  <path d="M124 78 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2 z" fill="#ffc2de"/>
+</svg>`;
+}
+
+/* one heart chocolate, used by the eating animation in the 2D view */
+export function chocolateSvg() {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <radialGradient id="chocG" cx="38%" cy="30%" r="80%">
+        <stop offset="0" stop-color="#9a5c3f"/><stop offset="0.55" stop-color="#6b3a26"/><stop offset="1" stop-color="#43200f"/>
+      </radialGradient>
+    </defs>
+    <path d="M32 60C18 50 6 41 6 25.5 6 15.5 13.5 8 22.5 8c4.3 0 8 2 9.5 5.6C33.5 10 37.2 8 41.5 8 50.5 8 58 15.5 58 25.5 58 41 46 50 32 60z" fill="url(#chocG)" stroke="#2e140a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M15 22c1.6-5 5.4-8 10-8.2" fill="none" stroke="#f5c9a8" stroke-width="3.2" stroke-linecap="round" opacity=".75"/>
+    <path d="M23 14c5 5 3 13 8 18s9 2 12 9" fill="none" stroke="#ff9ecb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44 15c-2 4-1 7 1 10" fill="none" stroke="#ffe3f0" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+    <circle cx="19" cy="35" r="2.2" fill="#ffe680"/><circle cx="40" cy="46" r="1.8" fill="#ffe680"/>
+  </svg>`;
+}

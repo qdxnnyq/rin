@@ -10,7 +10,52 @@
    percentage of that 800 x 460 viewBox (x% = px / 800 * 100).
    ========================================================= */
 
-const ROOM_IDS = ['living', 'kitchen', 'bedroom', 'bathroom'];
+const ROOM_IDS = ['living', 'kitchen', 'bedroom', 'bathroom', 'park'];
+
+/* Maplewood Park — the sunny outdoor backdrop for the no-WebGL fallback: sky, clouds, sun,
+   blossom trees, a duck pond, the winding path, a bench and Mochi's little silhouette on the lawn. */
+function parkRoom() {
+  return `<defs>
+    <linearGradient id="pk-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f5"/><stop offset=".55" stop-color="#c9ecff"/><stop offset="1" stop-color="#effbe4"/></linearGradient>
+    <linearGradient id="pk-grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe08a"/><stop offset="1" stop-color="#5cb56a"/></linearGradient>
+    <radialGradient id="pk-sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff9c9"/><stop offset="1" stop-color="#ffe27a"/></radialGradient>
+  </defs>
+  <rect width="800" height="460" fill="url(#pk-sky)"/>
+  <circle cx="668" cy="76" r="46" fill="url(#pk-sun)" opacity=".95"/>
+  <circle cx="668" cy="76" r="70" fill="#fff3b0" opacity=".3"/>
+  <g fill="#ffffff" opacity=".92">
+    <ellipse cx="150" cy="72" rx="62" ry="22"/><ellipse cx="188" cy="58" rx="44" ry="24"/><ellipse cx="112" cy="62" rx="34" ry="18"/>
+    <ellipse cx="430" cy="46" rx="50" ry="18"/><ellipse cx="462" cy="36" rx="34" ry="18"/>
+    <ellipse cx="742" cy="140" rx="44" ry="15"/><ellipse cx="716" cy="132" rx="26" ry="14"/>
+  </g>
+  <path d="M0 250 Q 140 190 300 232 T 620 222 T 800 244 L800 300 L0 300 Z" fill="#a8e39a"/>
+  <path d="M0 286 Q 200 252 420 280 T 800 272 L800 460 L0 460 Z" fill="url(#pk-grass)"/>
+  <ellipse cx="176" cy="356" rx="112" ry="40" fill="#7fd4ea"/><ellipse cx="176" cy="352" rx="86" ry="26" fill="#b6ecf8" opacity=".7"/>
+  <ellipse cx="236" cy="364" rx="15" ry="8" fill="#fff7d6"/><path d="M248 360 l10 -12 l4 12 z" fill="#fff7d6"/>
+  <g fill="#7ccf86">
+    <circle cx="86" cy="318" r="30"/><circle cx="330" cy="300" r="24"/><circle cx="560" cy="306" r="28"/><circle cx="724" cy="330" r="34"/>
+  </g>
+  <g>
+    <rect x="72" y="238" width="18" height="80" rx="6" fill="#9a6b4a"/><circle cx="81" cy="216" r="48" fill="#ffb7d5"/><circle cx="48" cy="236" r="30" fill="#ffc9df"/><circle cx="114" cy="232" r="32" fill="#ffa8cc"/>
+    <rect x="628" y="246" width="20" height="76" rx="6" fill="#9a6b4a"/><circle cx="638" cy="222" r="52" fill="#b9e6a2"/><circle cx="600" cy="244" r="32" fill="#c9eeae"/><circle cx="676" cy="240" r="34" fill="#a9df94"/>
+  </g>
+  <path d="M-20 460 C 150 400 250 420 380 372 C 470 340 560 348 640 300 C 690 274 760 280 830 262" fill="none" stroke="#f3e0b8" stroke-width="56" stroke-linecap="round"/>
+  <path d="M-20 460 C 150 400 250 420 380 372 C 470 340 560 348 640 300 C 690 274 760 280 830 262" fill="none" stroke="#fbf0d6" stroke-width="34" stroke-linecap="round" stroke-dasharray="4 26" opacity=".7"/>
+  <g transform="translate(486 330)">
+    <rect x="-52" y="-8" width="104" height="14" rx="5" fill="#c98f5e"/><rect x="-46" y="-26" width="92" height="10" rx="4" fill="#d9a26e"/>
+    <rect x="-48" y="-28" width="10" height="44" rx="4" fill="#b07a4e"/><rect x="38" y="-28" width="10" height="44" rx="4" fill="#b07a4e"/>
+  </g>
+  <g fill="#ffffff" opacity=".9">
+    <circle cx="300" cy="408" r="5"/><circle cx="318" cy="420" r="4"/><circle cx="660" cy="392" r="5"/><circle cx="684" cy="404" r="4"/><circle cx="420" cy="400" r="4"/>
+    <circle cx="286" cy="422" r="4" fill="#ffe27a"/><circle cx="672" cy="376" r="4" fill="#ffb7d5"/><circle cx="436" cy="416" r="4" fill="#ffe27a"/>
+  </g>
+  <g transform="translate(140 398)">
+    <ellipse cx="0" cy="18" rx="30" ry="7" fill="#3f8a55" opacity=".35"/>
+    <ellipse cx="0" cy="-4" rx="24" ry="17" fill="#8b8f9c"/><circle cx="22" cy="-18" r="14" fill="#9a9eab"/><path d="M12 -30 l4 -12 l8 10 z M28 -30 l6 -11 l5 11 z" fill="#9a9eab"/>
+    <path d="M-22 -8 q-18 -6 -22 -22" fill="none" stroke="#9a9eab" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="26" cy="-20" r="2.2" fill="#2b2b33"/><circle cx="16" cy="-20" r="2.2" fill="#2b2b33"/>
+  </g>`;
+}
 
 /* Lit from above, flat fills, no outlines; every gradient/pattern/clip id is
    prefixed with the room id so several rooms can live in one document. */
@@ -421,6 +466,7 @@ export const ROOM2D_ANCHORS = {
     { action: 'wash', label: 'Bubble bath for Mochi', icon: 'drop', x: 56, y: 67 },
     { action: 'scoop', label: 'Scoop the litter tray', icon: 'sponge', x: 81, y: 86 },
   ],
+  park: [],
 };
 
 const ROOM_DEFS = {
@@ -452,6 +498,7 @@ const ROOM_DEFS = {
     <pattern id="bath-walltiles" width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#fff7fb"/><rect width="24" height="24" fill="#ffd1e3"/><rect x="24" y="24" width="24" height="24" fill="#ffd1e3"/></pattern>
     <pattern id="bath-floor" width="88" height="68" patternUnits="userSpaceOnUse"><rect width="88" height="68" fill="#fff7fb"/><rect width="44" height="34" fill="#ff9ecb"/><rect x="44" y="34" width="44" height="34" fill="#ff9ecb"/></pattern>
   </defs>`,
+  park: '',
 };
 
 const ROOM_BODY = {
@@ -459,6 +506,7 @@ const ROOM_BODY = {
   kitchen: kitchenRoom,
   bedroom: bedroomRoom,
   bathroom: bathroomRoom,
+  park: parkRoom,
 };
 
 /* Full-bleed 800 x 460 backdrop for a room id; unknown ids fall back to the living room. */

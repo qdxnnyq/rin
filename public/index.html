@@ -58,6 +58,12 @@
         </div>
 
         <div class="top-actions">
+          <div class="time-controls" role="group" aria-label="Time controls">
+            <button class="icon-btn time-btn" type="button" id="dayBackBtn" data-action="time-back-day" aria-label="Wind time back a whole day" title="Wind time back a whole day"></button>
+            <button class="icon-btn time-btn" type="button" id="timeBackBtn" data-action="time-back" aria-label="Wind time back one hour" title="Wind time back one hour"></button>
+            <button class="icon-btn time-btn" type="button" id="timeForwardBtn" data-action="time-forward" aria-label="Advance time one hour" title="Advance time one hour"></button>
+            <button class="icon-btn time-btn" type="button" id="skipDayBtn" data-action="skip-day" aria-label="Skip to next morning" title="Skip to next morning (08:30)"></button>
+          </div>
           <button class="icon-btn" type="button" id="settingsBtn" data-action="open-settings" aria-label="Sound &amp; volume settings" title="Sound &amp; volume settings"></button>
           <button class="icon-btn" type="button" id="soundBtn" data-action="toggle-sound" aria-label="Mute sound" title="Sound on/off"></button>
           <button class="icon-btn" type="button" id="pauseBtn" data-action="pause-time" aria-label="Pause time" aria-pressed="false" title="Pause time"></button>
@@ -121,6 +127,11 @@
 
               <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
               <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+
+              <button class="phone-fab" type="button" id="phoneBtn" data-action="open-phone" data-arg="contacts" aria-label="Open Rin’s phone — invite friends round" title="Open Rin’s phone — invite friends round">
+                <span class="phone-fab-ico" id="phoneBtnIcon" aria-hidden="true"></span>
+                <span class="phone-fab-badge" id="phoneBadge" role="status" aria-label="Friends ready to invite" hidden>0</span>
+              </button>
 
               <div class="stage-foot">
                 <span class="mood-pill" id="moodPill">

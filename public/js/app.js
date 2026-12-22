@@ -3,10 +3,16 @@
    ========================================================= */
 
 import { CAT_NAME, ROOMS, ROOM_ORDER, NEEDS, FOODS, TOYS, FURNITURE, ALL_ITEMS, ITEM_BY_ID, QUEST_POOL, MEMORIES, LINES, TIPS, DANAI_LOOKS, DANAI_DEFAULT_LOOK, danaiLookValue, MUSIC_PACKS, CAT_WEAR, CAT_LOOKS, CAT_DEFAULT_LOOK, catLookValue } from './data.js';
-import { catSvg, ICONS, ITEM_EMOJI, ITEM_ART, TOY_ART, dannySvg, kuromiFigSvg } from './art.js';
+import { catSvg, ICONS, ITEM_EMOJI, ITEM_ART, TOY_ART, dannySvg, kuromiFigSvg, noyaSvg, heartChocolatesSvg, chocolateSvg } from './art.js';
 import { roomBackdropSvg, ROOM2D_ANCHORS } from './rooms2d.js';
 import { createDiorama } from './scene3d.js';
 import { startScoopGame, startBathGame, startKittyMatchGame, closeMiniGame } from './minigames.js';
+import {
+  PARK_NEIGHBOURS, PARK_ROBBER, FRIEND_DAYS_NEEDED, GUEST_STAY_MINUTES, parkOpenAt, parkDayEncounter, parkKind,
+  parkFriendDays, parkFriendDaysLeft, parkIsFriend, parkChatWith, parkPetWith, parkRobberSteal, parkGuestActive, parkGuestKey,
+  parkStartGuest, parkGiftFor, parkHasGift, parkGiveGift, parkState,
+} from './park.js';
+import { voiceSpeak, voiceStop, voiceProfileFor } from './voice.js';
 
 /* ---------------- storage ---------------- */
 
@@ -40,12 +46,17 @@ function needCritical(key) { return needLevel(key) === 'critical'; }
 
 /* Top-bar icons that art.js does not ship (restart arrow, pause bars, play triangle). */
 const RESTART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 4.8v4h4"/><path d="M12 8.6v3.6l2.4 1.5"/></svg>';
+/* Time controls: an hour back, an hour forward and skip to next morning. */
+const TIME_BACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.6v4.2h4.2"/><path d="M12 8.4V12l2.6 1.8"/></svg>';
+const TIME_FORWARD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.6v4.2h-4.2"/><path d="M12 8.4V12l-2.6 1.8"/></svg>';
+const SKIP_DAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 3.5v4.2h-4.2"/><path d="M19.2 7.7A8.2 8.2 0 1 0 20 13"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 3.2v1.6M12 19.2v1.6M3.8 12h1.6M18.6 12h1.6"/></svg>';
 const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6.2" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.6" y="5" width="4.2" height="14" rx="1.6"/></svg>';
 const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5.4v13.2a1 1 0 0 0 1.5.86l11-6.6a1 1 0 0 0 0-1.72l-11-6.6A1 1 0 0 0 8 5.4z"/></svg>';
+const DAY_BACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.4" y="5.2" width="17.2" height="15.4" rx="2.6"/><path d="M3.4 9.8h17.2M8.2 3.2v4M15.8 3.2v4"/><path d="M12.2 12.4l-2.6 2.4 2.6 2.4M9.9 14.8h4.4a1.6 1.6 0 0 1 1.6 1.6"/></svg>';
 
 function freshState() {
   return {
-    onboarded: false, catName: CAT_NAME, room: 'living', catRoom: 'living', carrying: false, catWear: 'none', catLook: { ...CAT_DEFAULT_LOOK }, coins: 60, bond: 0,
+    onboarded: false, catName: CAT_NAME, room: 'living', catRoom: 'living', carrying: false, catWear: 'none', catLook: { ...CAT_DEFAULT_LOOK }, coins: 100, bond: 0,
     totalMinutes: 510, lastTick: Date.now(), paused: false, pausedAt: 0,
     needs: { hunger: 72, water: 68, joy: 66, energy: 70, coat: 74, clean: 78, litter: 86 },
     bowls: { food: 0.6, water: 0.65 },
@@ -55,6 +66,9 @@ function freshState() {
     quests: { date: '', ids: [], progress: {}, claimed: [], roomsToday: [] },
     danai: { ...DANAI_DEFAULT_LOOK },
     visitor: { day: 0, status: 'none', rangAgain: false, left: false, leaveAt: 0 },
+    noya: { day: 0, status: 'none', rangAgain: false, left: false, leaveAt: 0 },
+    chocolates: 0,
+    park: { visitedEver: false, lastKey: null, days: {}, friends: {}, guest: null, gifts: {} },
     kuromi: null,
     settings: { sound: true, volume: { master: 0.75, sfx: 0.8, music: 0.65, ambient: 0.38 }, musicPack: MUSIC_PACKS[0].id, ambRev: 2 },
     cooldown: {}, napUntil: 0,
@@ -80,18 +94,64 @@ function loadState() {
       danai: { ...base.danai, ...(saved.danai || {}) },
       catLook: { ...base.catLook, ...(saved.catLook || {}) },
       visitor: { ...base.visitor, ...(saved.visitor || {}) },
+      noya: { ...base.noya, ...(saved.noya || {}) },
       kuromi: (saved.kuromi && typeof saved.kuromi === 'object') ? { ...saved.kuromi } : null,
+      park: { ...base.park, ...(saved.park && typeof saved.park === 'object' ? saved.park : {}) },
     };
-    if (!ROOMS[merged.visitor.day === undefined ? 'living' : 'living']) merged.visitor = { ...base.visitor };
-    if (!['none', 'ringing', 'invited', 'declined', 'gifted'].includes(merged.visitor.status)) merged.visitor.status = 'none';
-    // Danny's stay after the gift: older saves get a fresh in-game hour from now; he stays until `left` is set.
-    merged.visitor.left = !!merged.visitor.left;
-    if (merged.visitor.status === 'gifted') {
-      const la = Number(merged.visitor.leaveAt);
-      merged.visitor.leaveAt = Number.isFinite(la) && la > 0 ? la : (Number(merged.totalMinutes) || 0) + VISITOR_STAY_MIN;
-    } else {
-      merged.visitor.left = false; merged.visitor.leaveAt = 0;
+    // Park save data: keep only real neighbours' days, and drop a guest whose visit ran out while away.
+    {
+      const pk = merged.park;
+      pk.visitedEver = pk.visitedEver === true;
+      pk.friends = pk.friends && typeof pk.friends === 'object' ? pk.friends : {};
+      for (const k of Object.keys(pk.friends)) {
+        if (parkKind(k) !== 'friend') { delete pk.friends[k]; continue; }
+        pk.friends[k] = Array.from(new Set((Array.isArray(pk.friends[k]) ? pk.friends[k] : []).map(Number).filter((n) => Number.isFinite(n) && n > 0)));
+      }
+      // Gifts: only real friend keepsakes with a matching prop id.
+      pk.gifts = pk.gifts && typeof pk.gifts === 'object' ? pk.gifts : {};
+      for (const k of Object.keys(pk.gifts)) {
+        const gf = parkGiftFor(k);
+        if (!gf || pk.gifts[k] !== gf.id) delete pk.gifts[k];
+      }
+      // Per-day park memories: keep only well-formed records, with the met snapshot tidied up.
+      const rawDays = pk.days && typeof pk.days === 'object' ? pk.days : {};
+      pk.days = {};
+      for (const dayKey of Object.keys(rawDays)) {
+        const t = rawDays[dayKey]; const dn = Number(dayKey);
+        if (!t || typeof t !== 'object' || !Number.isFinite(dn) || dn < 1) continue;
+        if (!t.key || !(t.key === 'robber' || PARK_NEIGHBOURS[t.key])) continue;
+        pk.days[dn] = {
+          day: dn, key: t.key, chatted: !!t.chatted, robbed: !!t.robbed, stolen: Math.max(0, Number(t.stolen) || 0),
+          met: (t.met && typeof t.met === 'object' && Array.isArray(t.met.lines))
+            ? { day: Number(t.met.day) || dn, lines: t.met.lines.map(String).slice(0, 4), petLine: String(t.met.petLine || ''), chats: Math.max(1, Number(t.met.chats) || 1), dayCount: Math.max(0, Number(t.met.dayCount) || 0), friend: !!t.met.friend }
+            : null,
+        };
+      }
+      delete pk.today;
+      const g = pk.guest;
+      pk.guest = g && PARK_NEIGHBOURS[g.key] && PARK_NEIGHBOURS[g.key].kind === 'friend'
+        ? { key: g.key, until: Number(g.until) || (Number(merged.totalMinutes) || 0) + 90 }
+        : null;
     }
+    // Visitors: unknown statuses fall back to 'none'. A visitor still around from an older save gets a
+    // fresh stay window counted from now; once they have left they are never re-invited by a reload.
+    const savedDay = Math.floor((Number(merged.totalMinutes) || 0) / 1440) + 1;
+    for (const def of Object.values(VISITOR_DEFS)) {
+      const v = merged[def.stateKey];
+      if (!['none', 'ringing', 'invited', 'declined', 'gifted'].includes(v.status)) v.status = 'none';
+      v.day = Number(v.day) || 0;
+      // Older saves never recorded the day of an active visit: treat it as today.
+      if ((v.status === 'invited' || (v.status === 'gifted' && !v.left)) && !v.day) v.day = savedDay;
+      v.left = !!v.left;
+      v.rangAgain = !!v.rangAgain;
+      if (v.status === 'gifted' || v.status === 'invited') {
+        const la = Number(v.leaveAt);
+        v.leaveAt = Number.isFinite(la) && la > 0 ? la : (Number(merged.totalMinutes) || 0) + def.stayMin;
+      } else {
+        v.left = false; v.leaveAt = 0;
+      }
+    }
+    merged.chocolates = clamp(Math.floor(Number(saved.chocolates) || 0), 0, 99);
     if (merged.kuromi && typeof merged.kuromi.room === 'string' && !ROOMS[merged.kuromi.room]) merged.kuromi.room = null;
     // Volume sliders and the music pack must stay valid whatever an older save held.
     merged.settings.volume = { ...base.settings.volume };
@@ -490,6 +550,32 @@ function sound(kind) {
   } catch (e) { /* audio is a nice-to-have */ }
 }
 
+/* ---- character voices: Simlish-style gibberish over the existing SFX bus ----
+   speakVoice(who, text) picks a profile from the speaker's key/name, respects the sound toggle and
+   the master/SFX volumes, lazily sets up audio and never throws. A new line (or voiceHush()) cuts
+   off the previous one; opts: { delay (s), gain (×) }. */
+let voiceDelayTimer = 0;
+function voiceHush() {
+  clearTimeout(voiceDelayTimer); voiceDelayTimer = 0;
+  try { voiceStop(); } catch (e) { /* ignore */ }
+}
+function speakVoice(who, text, opts = {}) {
+  try {
+    voiceHush();
+    if (!state.settings.sound || !text) return false;
+    const v = state.settings.volume || {};
+    if ((v.master ?? 0.8) <= 0.001 || (v.sfx ?? 0.85) <= 0.001) return false;   // master or SFX muted
+    const ctx = audioSetup(); if (!ctx || !audio.sfx) return false;
+    if (ctx.state === 'suspended') { const p = ctx.resume(); if (p && typeof p.catch === 'function') p.catch(() => {}); }
+    const profile = voiceProfileFor(who);
+    const volume = Math.max(0, Math.min(1.5, opts.gain ?? 1));
+    const delay = Math.max(0, opts.delay || 0);
+    const fire = () => { voiceDelayTimer = 0; try { voiceSpeak(text, { profile, ctx, dest: audio.sfx, volume }); } catch (e) { /* ignore */ } };
+    if (delay > 0) { voiceDelayTimer = setTimeout(fire, delay * 1000); return true; }
+    return voiceSpeak(text, { profile, ctx, dest: audio.sfx, volume });
+  } catch (e) { return false; }
+}
+
 /* ---------------- ambient: a soft breeze sighing in the background ---------------- */
 
 /* A soft, quiet breeze in the flat: a slow swell (about every 9 s) swells a band of pink noise, a whisper of foam
@@ -703,7 +789,7 @@ function setActionMood(key, label, ms = 2600, line = '') {
 
 /* ---------------- overlay stack ---------------- */
 
-const DYNAMIC_OVERLAYS = ['pickerOverlay', 'settingsOverlay', 'musicOverlay', 'danaiOverlay', 'visitorOverlay', 'resetOverlay'];
+const DYNAMIC_OVERLAYS = ['pickerOverlay', 'settingsOverlay', 'musicOverlay', 'danaiOverlay', 'visitorOverlay', 'resetOverlay', 'phoneOverlay', 'cameraOverlay'];
 
 function openOverlay(id) {
   const el = typeof id === 'string' ? document.getElementById(id) : id;
@@ -721,6 +807,12 @@ function closeOverlay(el = null) {
   const target = el || overlayStack[overlayStack.length - 1];
   if (!target) return;
   if (target.id === 'welcomeOverlay' && !state.onboarded) return;
+  voiceHush();                                   // closing a dialogue/overlay silences whoever was talking
+  // putting the phone or camera away eases the camera back out to the room view
+  if ((target.id === 'phoneOverlay' || target.id === 'cameraOverlay') && diorama && typeof diorama.setPhoneView === 'function') {
+    try { diorama.setPhoneView(null); } catch (e) { /* ignore */ }
+  }
+  if (target.id === 'phoneOverlay' || target.id === 'cameraOverlay') holdTime(false);
   target.hidden = true;
   overlayStack = overlayStack.filter((o) => o !== target);
   if (DYNAMIC_OVERLAYS.includes(target.id)) target.remove();
@@ -802,164 +894,914 @@ function anchorList() {
     } catch (e) { /* fall through */ }
   }
   const list = (ROOM2D_ANCHORS[currentRoom] || []).map((a) => ({ ...a }));
-  if (!diorama && currentRoom === 'living' && visitorPresent()) list.push({ action: 'visitor-talk', label: visitorWaiting() ? 'Talk to Danny' : 'Chat with Danny', x: 30, y: 56 });
+  if (!diorama && currentRoom === 'living' && visitorPresent()) {
+    const vd = VISITOR_DEFS[activeVisitorKey()];
+    list.push({ action: 'visitor-talk', label: visitorWaiting() ? vd.waitingTitle : `Chat with ${vd.name}`, x: 30, y: 56 });
+  }
   return list;
 }
 
-/* ---------------- Danny the visitor, his chat, and the Kuromi figurine he brings ---------------- */
+/* ---------------- Visitors: Danny (day 1 only) and Noya (day 2 only) ----------------
+   Each visitor rings the doorbell only on their own calendar day, and only if they have not
+   already been welcomed that day. Danny brings the Kuromi figurine; Noya brings heart chocolates.
+   `state.visitor` still holds Danny's record so older saves keep working; Noya lives in `state.noya`. */
 
-const VISITOR_CHAT = [
-  'Mochi is even fluffier than the neighbours said! We are already best mates, aren\u2019t we, little guy?',
-  'My flat is just down the hall. Mochi is welcome to come and inspect it whenever you two fancy a walk.',
-  'Oh — before I forget, I brought you a housewarming present. She has been guarding my shelf for ages, but I think she belongs here.',
-];
-const VISITOR_GIFT_LINE = 'A little Kuromi figurine! She is yours now — pop her down on the floor of any room and move her again whenever you like.';
-const VISITOR_LINES_DONE = [
-  '<b>Danny:</b> Mochi and I are having a brilliant time. He says hello!',
-  '<b>Danny:</b> That Kuromi figurine looks right at home here. Lovely spot for her!',
-  '<b>Danny:</b> Best neighbourly visit ever. Same time tomorrow?',
-];
+function visitorDefs() {
+  return {
+    danny: {
+      key: 'danny', stateKey: 'visitor', name: 'Danny', day: 1, stayMin: 60, ringDelay: 10000, retryDelay: 20000,
+      role: 'neighbour down the hall', theme: 'danny', portrait: dannySvg,
+      eyebrow: 'Ding-dong!', doorTitle: 'Someone\u2019s at the door', doorAria: 'Someone is at the door',
+      doorLine: '&ldquo;Hi Rin! I heard there\u2019s a very good cat in this flat. Mind if I come in and say hello to Mochi? I brought a little present for you both.&rdquo;',
+      inviteLabel: 'Invite him in',
+      enterBubble: '<b>Danny is in!</b> He heads straight for Mochi and makes himself at home — tap Danny to say hi and see what he brought.',
+      declineToast: 'Danny heads back to his flat. He might try the doorbell again a little later.',
+      leaveBubble: '<b>Danny heads home!</b> \u201cThanks for having me — take good care of Kuromi!\u201d He gives Mochi one last scratch and lets himself out.',
+      leaveToast: 'Danny has headed home — he stayed for a little while after giving you Kuromi. See you around!',
+      nudgeHere: 'Danny is waiting with a gift — tap the pulsing \u201cTalk to Danny\u201d heart to say hi.',
+      nudgeAway: 'Danny is waiting in the living room with a gift — head over and tap him to say hi.',
+      waitingTitle: 'Talk to Danny', waitingSubHere: 'He\u2019s here with a gift for you — say hi!', waitingSubAway: 'He\u2019s waiting in the living room',
+      waitingAria: 'Talk to Danny — he is waiting with a gift for you', chatTitle: 'Chat with Danny', chatAria: 'Chatting with Danny',
+      chat: [
+        'Mochi is even fluffier than the neighbours said! We are already best mates, aren\u2019t we, little guy?',
+        'My flat is just down the hall. Mochi is welcome to come and inspect it whenever you two fancy a walk.',
+        'Oh — before I forget, I brought you a housewarming present. She has been guarding my shelf for ages, but I think she belongs here.',
+      ],
+      giftLine: 'A little Kuromi figurine! She is yours now — pop her down on the floor of any room and move her again whenever you like.',
+      giftButton: 'Take Kuromi', giftKind: 'kuromi',
+      linesDone: [
+        '<b>Danny:</b> Mochi and I are having a brilliant time. He says hello!',
+        '<b>Danny:</b> That Kuromi figurine looks right at home here. Lovely spot for her!',
+        '<b>Danny:</b> Best neighbourly visit ever. See you around!',
+      ],
+    },
+    noya: {
+      key: 'noya', stateKey: 'noya', name: 'Noya', day: 2, stayMin: 120, ringDelay: 10000, retryDelay: 20000,
+      role: 'your League buddy', theme: 'noya', portrait: noyaSvg,
+      eyebrow: 'Ding-dong! \u2661', doorTitle: 'Noya is at the door!', doorAria: 'Noya is at the door',
+      doorLine: '&ldquo;Rin!! I missed you so much — I had to come by the moment I got back! Is Mochi home? And… do you fancy playing some League together soon? I brought you a little something!&rdquo;',
+      inviteLabel: 'Invite her in',
+      enterBubble: '<b>Noya is in!</b> She beelines for Mochi with a box of heart chocolates — tap Noya to say hi and hear what she\u2019s been up to.',
+      declineToast: 'Noya heads back out with a wave. She might knock again a little later!',
+      leaveBubble: '<b>Noya heads home!</b> \u201cSee you for League soon, Rin! Save me a chocolate!\u201d She waves her pom-poms and slips out through the pink door.',
+      leaveToast: 'Noya has headed home after her two-hour visit. The heart chocolates are all yours!',
+      nudgeHere: 'Noya is waiting with heart chocolates — tap the pulsing \u201cTalk to Noya\u201d heart to say hi.',
+      nudgeAway: 'Noya is waiting in the living room with a gift — head over and tap her to say hi.',
+      waitingTitle: 'Talk to Noya', waitingSubHere: 'She\u2019s here with heart chocolates — say hi!', waitingSubAway: 'She\u2019s waiting in the living room',
+      waitingAria: 'Talk to Noya — she is waiting with a gift for you', chatTitle: 'Chat with Noya', chatAria: 'Chatting with Noya',
+      chat: [
+        'Rin!! I missed you so much — and look at Mochi, he got even fluffier since I last saw him!',
+        'I kept thinking about our games… we have to play some League together soon, okay? Promise me we\u2019ll duo queue!',
+        'Oh! Before I forget — I made you something. Kuromi helped me pick the ribbon. Heart chocolates, all for you!',
+      ],
+      giftLine: 'A box of heart chocolates, made just for you! Tap <b>Eat a chocolate</b> in the dock whenever you fancy a sweet treat.',
+      giftButton: 'Take the chocolates', giftKind: 'chocolates', giftCount: 6,
+      linesDone: [
+        '<b>Noya:</b> Mochi says he missed me too. I think he\u2019s mostly after my chocolates!',
+        '<b>Noya:</b> Next time we play League, let\u2019s duo queue — I\u2019ll support you, promise!',
+        '<b>Noya:</b> These heart chocolates are best shared… but I won\u2019t tell anyone if you eat them all.',
+      ],
+    },
+  };
+}
+const VISITOR_DEFS = visitorDefs();
+const VISITOR_KEYS = Object.keys(VISITOR_DEFS);
+function visitorState(key) { return state[VISITOR_DEFS[key].stateKey]; }
+/** Key of the visitor currently in the flat (waiting for a chat or lingering), if any. */
+function activeVisitorKey() {
+  for (const key of VISITOR_KEYS) {
+    const v = visitorState(key);
+    if ((v.status === 'invited' || (v.status === 'gifted' && !v.left)) && v.day === dayNow()) return key;
+  }
+  return null;
+}
+/* A visitor can ring on their own day or any day after it, as long as they have never been
+   welcomed (Danny on/after Day 1, Noya on/after Day 2). This lets a save that is already past
+   Day 2 still meet Noya. */
+function visitorEligible(key) {
+  const def = VISITOR_DEFS[key]; const v = visitorState(key);
+  if (!def) return false;
+  return dayNow() >= def.day && v.status !== 'gifted';
+}
 
 let visitorRingTimer = 0;
 let visitorChatIdx = 0;
-/* Danny stays for one in-game hour (60 in-game minutes ≈ 96 real seconds) after he hands over the
-   Kuromi figurine, then says goodbye and walks home. `left` remembers that he has gone. */
-const VISITOR_STAY_MIN = 60;
-let visitorNudgeAt = 0;      // when to remind the player that Danny is waiting for a chat
+let visitorNudgeAt = 0;      // when to remind the player that a visitor is waiting for a chat
 let visitorNudges = 0;       // how many reminders have been shown for this visit (max 2)
 let placingKuromi = false;
+let bookingVisitorKey = null;   // which visitor the doorbell / chat overlay is currently about
 
-function visitorPresent() { return state.visitor.status === 'invited' || (state.visitor.status === 'gifted' && !state.visitor.left); }
-/* True while Danny is in the flat and the player still hasn't had the gift chat — drives the pulsing "Talk to Danny" prompt. */
-function visitorWaiting() { return state.visitor.status === 'invited'; }
-
-function planVisitorRing(delay = 12000) {
-  clearTimeout(visitorRingTimer); visitorRingTimer = 0;
-  if (state.visitor && state.visitor.status === 'declined' && state.visitor.rangAgain) return;
-  visitorRingTimer = setTimeout(ringDoorbell, delay);
+function visitorPresent(key) {
+  const k = key || activeVisitorKey();
+  if (!k) return false;
+  const v = visitorState(k);
+  return v.status === 'invited' || (v.status === 'gifted' && !v.left);
+}
+/* True while a visitor is in the flat and still hasn't had their gift chat. */
+function visitorWaiting(key) {
+  const k = key || activeVisitorKey();
+  return !!k && visitorState(k).status === 'invited';
 }
 
-/* The day-1 doorbell: Danny rings once the flat is open, and tries one more time if turned away. */
-function ringDoorbell() {
+/* Ring the doorbell for whichever visitor belongs to today — and only if they haven't visited yet. */
+function planVisitorRing(delay = 12000, key = null) {
+  clearTimeout(visitorRingTimer); visitorRingTimer = 0;
+  const today = dayNow();
+  // Only one visitor can be ringing or visiting at a time.
+  if (VISITOR_KEYS.some((k) => { const v = visitorState(k); return v.status === 'ringing' || ((v.status === 'invited' || (v.status === 'gifted' && !v.left)) && v.day === today); })) return false;
+  let pick = null;
+  for (const k of VISITOR_KEYS) {
+    if (key && k !== key) continue;
+    const def = VISITOR_DEFS[k]; const v = visitorState(k);
+    if (today < def.day) continue;                                           // not introduced yet (Danny Day 1, Noya Day 2)
+    if (v.status === 'gifted') continue;                                     // already welcomed once — never again
+    if (v.day === today) {
+      // already had their turn today: only a single "not right now" can be retried
+      if (v.status === 'declined' && !v.rangAgain) { pick = k; break; }
+      continue;
+    }
+    pick = k; break;
+  }
+  if (!pick) return false;
+  visitorRingTimer = setTimeout(() => ringDoorbell(pick), delay);
+  return true;
+}
+
+function ringDoorbell(key) {
   visitorRingTimer = 0;
-  const st = state.visitor && state.visitor.status;
-  if (!state.onboarded || (st !== 'none' && st !== 'declined')) return;
-  const busy = overlayStack.some((o) => !o.hidden) || placingKuromi || (chase && chase.active);
-  if (busy) { visitorRingTimer = setTimeout(ringDoorbell, 4000); return; }
-  if (st === 'declined') { if (state.visitor.rangAgain) return; state.visitor.rangAgain = true; }
-  state.visitor.status = 'ringing'; state.visitor.day = dayNow();
+  const def = VISITOR_DEFS[key]; if (!def) return;
+  const v = visitorState(key);
+  const st = v.status;
+  const today = dayNow();
+  if (!state.onboarded || today < def.day) return;                 // not their time yet: no ring
+  if (st === 'gifted' || st === 'invited' || st === 'ringing') return;
+  if (st !== 'none' && st !== 'declined') return;
+  const busy = overlayStack.some((o) => !o.hidden) || placingKuromi || (chase && chase.active) || !!parkGuestHere();
+  if (busy) { visitorRingTimer = setTimeout(() => ringDoorbell(key), 4000); return; }
+  if (v.day !== today) { v.day = today; v.rangAgain = false; v.status = 'none'; }  // an older-day declined record starts fresh
+  if (st === 'declined') { if (v.rangAgain) return; v.rangAgain = true; }
+  // never ring over another visitor who is already at the door or inside
+  if (VISITOR_KEYS.some((k) => k !== key && (visitorState(k).status === 'ringing' || visitorState(k).status === 'invited' || (visitorState(k).status === 'gifted' && !visitorState(k).left && visitorState(k).day === today)))) return;
+  v.status = 'ringing'; v.day = today;
+  bookingVisitorKey = key;
   saveState();
   sound('doorbell');
-  openVisitorOverlay();
+  openVisitorOverlay(key);
 }
 
-function openVisitorOverlay() {
+function openVisitorOverlay(key) {
+  const def = VISITOR_DEFS[key]; if (!def) return;
+  bookingVisitorKey = key;
   existingClose('visitorOverlay');
   const el = document.createElement('div');
-  el.className = 'overlay'; el.id = 'visitorOverlay';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Someone is at the door');
+  el.className = `overlay visitor-overlay theme-${def.theme}`; el.id = 'visitorOverlay';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', def.doorAria);
   el.innerHTML = `<div class="sheet visitor-sheet">
     <div class="visitor-card">
-      <div class="visitor-face" aria-hidden="true">${dannySvg()}</div>
+      <div class="visitor-face" aria-hidden="true">${def.portrait()}</div>
       <div class="visitor-say">
-        <p class="eyebrow">Ding-dong!</p>
-        <h2>Someone\u2019s at the door</h2>
-        <p class="visitor-name">Danny <span>neighbour down the hall</span></p>
-        <p>&ldquo;Hi Rin! I heard there\u2019s a very good cat in this flat. Mind if I come in and say hello to Mochi? I brought a little present for you both.&rdquo;</p>
+        <p class="eyebrow">${def.eyebrow}</p>
+        <h2>${def.doorTitle}</h2>
+        <p class="visitor-name">${def.name} <span>${def.role}</span></p>
+        <p>${def.doorLine}</p>
       </div>
     </div>
     <div class="visitor-actions">
-      <button class="btn btn-primary" type="button" data-action="visitor-invite">Invite him in</button>
-      <button class="btn btn-paper" type="button" data-action="visitor-decline">Not right now</button>
+      <button class="btn btn-primary" type="button" data-action="visitor-invite" data-arg="${key}">${def.inviteLabel}</button>
+      <button class="btn btn-paper" type="button" data-action="visitor-decline" data-arg="${key}">Not right now</button>
     </div>
   </div>`;
   document.body.appendChild(el);
   openOverlay(el);
+  speakVoice(key, def.doorLine);                 // the visitor at the door says their piece in gibberish
 }
 
-function inviteVisitor() {
+function inviteVisitor(key = bookingVisitorKey) {
+  const def = VISITOR_DEFS[key]; if (!def) return;
   const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
-  if (!['ringing', 'declined', 'none'].includes(state.visitor.status)) return;
+  const v = visitorState(key);
+  if (!['ringing', 'declined', 'none'].includes(v.status) || dayNow() < def.day) return;
+  if (v.status === 'ringing' && v.day !== dayNow()) return;
   clearTimeout(visitorRingTimer); visitorRingTimer = 0;
-  state.visitor.status = 'invited'; state.visitor.day = dayNow(); state.visitor.left = false; state.visitor.leaveAt = 0;
+  v.status = 'invited'; v.day = dayNow(); v.left = false; v.leaveAt = state.totalMinutes + def.stayMin;
   visitorNudges = 0; visitorNudgeAt = Date.now() + 7000;     // one reminder if the player hasn't said hi yet
   saveState();
   sound('chime');
   const enter = () => {
-    if (diorama) { try { diorama.visitorCome(); } catch (e) { /* ignore */ } }
+    if (diorama) { try { diorama.visitorCome(key); } catch (e) { /* ignore */ } }
     lastHotspotSig = ''; renderHotspots(); renderDock();
-    showBubble('<b>Danny is in!</b> He heads straight for Mochi and makes himself at home — tap Danny to say hi and see what he brought.', 4400);
+    showBubble(def.enterBubble, 4400);
   };
   if (currentRoom !== 'living') switchRoom('living', enter); else enter();
 }
 
-function declineVisitor() {
+function declineVisitor(key = bookingVisitorKey) {
+  const def = VISITOR_DEFS[key]; if (!def) return;
   const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
-  state.visitor.status = 'declined';
+  const v = visitorState(key);
+  if (v.status !== 'ringing' && v.status !== 'declined') return;
+  v.status = 'declined'; v.day = dayNow();
   saveState();
-  showToast('Danny heads back to his flat. He might try the doorbell again a little later.', 'heart');
+  showToast(def.declineToast, 'heart');
+  // one more try a little later the same day (planVisitorRing skips a visitor who was already turned away twice)
+  planVisitorRing(def.retryDelay || 22000, key);
 }
 
-function openVisitorChat() {
-  if (!visitorPresent()) return;
-  if (state.visitor.status === 'invited') { visitorChatIdx = 0; renderVisitorChat(); return; }
-  if (diorama) { try { diorama.visitorTalk(1900); } catch (e) { /* ignore */ } }
-  showBubble(rand(VISITOR_LINES_DONE), 3400);
+function openVisitorChat(key = null) {
+  const k = (key && visitorPresent(key)) ? key : activeVisitorKey();
+  if (!k) return;
+  const def = VISITOR_DEFS[k]; const v = visitorState(k);
+  if (v.status === 'invited') { bookingVisitorKey = k; visitorChatIdx = 0; renderVisitorChat(k); return; }
+  if (diorama) { try { diorama.visitorTalk(1900, k); } catch (e) { /* ignore */ } }
+  const doneLine = rand(def.linesDone);
+  showBubble(doneLine, 3400);
+  speakVoice(k, doneLine);                       // Danny / Noya chatting after the gift
 }
 
-function renderVisitorChat() {
+function renderVisitorChat(key = bookingVisitorKey || activeVisitorKey()) {
+  const def = VISITOR_DEFS[key]; if (!def) return;
+  const v = visitorState(key);
+  if (v.status !== 'invited') return;
   existingClose('visitorOverlay');
-  if (diorama) { try { diorama.visitorTalk(2800); } catch (e) { /* ignore */ } }
-  const last = visitorChatIdx >= VISITOR_CHAT.length - 1;
+  if (diorama) { try { diorama.visitorTalk(2800, key); } catch (e) { /* ignore */ } }
+  const total = def.chat.length;
+  const idx = Math.max(0, Math.min(total - 1, visitorChatIdx));
+  const last = idx >= total - 1;
   const el = document.createElement('div');
-  el.className = 'overlay'; el.id = 'visitorOverlay';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Chatting with Danny');
+  el.className = `overlay visitor-overlay theme-${def.theme}`; el.id = 'visitorOverlay';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', def.chatAria);
+  const giftArt = last ? (def.giftKind === 'kuromi' ? kuromiFigSvg() : heartChocolatesSvg()) : '';
   el.innerHTML = `<div class="sheet visitor-sheet">
     <div class="visitor-card">
-      <div class="visitor-face" aria-hidden="true">${dannySvg()}</div>
+      <div class="visitor-face" aria-hidden="true">${def.portrait()}</div>
       <div class="visitor-say">
-        <p class="eyebrow">Danny \u00b7 ${last ? 'a gift!' : `${visitorChatIdx + 1} / ${VISITOR_CHAT.length}`}</p>
-        ${last ? `<div class="visitor-gift" aria-hidden="true">${kuromiFigSvg()}</div>` : ''}
-        <p class="visitor-line">${VISITOR_CHAT[Math.min(visitorChatIdx, VISITOR_CHAT.length - 1)]}</p>
-        ${last ? `<p class="visitor-line"><b>${VISITOR_GIFT_LINE}</b></p>` : ''}
+        <p class="eyebrow">${def.name} \u00b7 ${last ? 'a gift!' : `${idx + 1} / ${total}`}</p>
+        ${last ? `<div class="visitor-gift ${def.giftKind === 'chocolates' ? 'gift-chocolates' : ''}" aria-hidden="true">${giftArt}</div>` : ''}
+        <p class="visitor-line">${def.chat[idx]}</p>
+        ${last ? `<p class="visitor-line visitor-gift-line"><b>${def.giftLine}</b></p>` : ''}
       </div>
     </div>
     <div class="visitor-actions">
-      <button class="btn btn-primary" type="button" data-action="visitor-reply">${last ? 'Take Kuromi' : 'Next'}</button>
+      <button class="btn btn-primary" type="button" data-action="visitor-reply" data-arg="${key}">${last ? def.giftButton : 'Next'}</button>
     </div>
   </div>`;
   document.body.appendChild(el);
   openOverlay(el);
+  speakVoice(key, def.chat[idx]);                // speaks each new chat line only (opening + every Next)
 }
 
-function visitorReply() {
-  if (visitorChatIdx < VISITOR_CHAT.length - 1) { visitorChatIdx++; renderVisitorChat(); return; }
+function visitorReply(key = bookingVisitorKey || activeVisitorKey()) {
+  const def = VISITOR_DEFS[key]; if (!def) return;
+  const v = visitorState(key);
+  if (v.status !== 'invited') { const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov); return; }
+  if (visitorChatIdx < def.chat.length - 1) { visitorChatIdx++; renderVisitorChat(key); return; }
   const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
-  giveKuromi();
+  if (def.giftKind === 'kuromi') giveKuromi();
+  else giveChocolates();
 }
 
+/* Danny's gift: the placeable Kuromi figurine. */
 function giveKuromi() {
-  state.visitor.status = 'gifted';
-  state.visitor.left = false;
-  state.visitor.leaveAt = state.totalMinutes + VISITOR_STAY_MIN;     // he lingers for an in-game hour, then heads home
+  const def = VISITOR_DEFS.danny; const v = visitorState('danny');
+  if (v.status !== 'invited') return;
+  v.status = 'gifted';
+  v.left = false;
+  v.leaveAt = state.totalMinutes + def.stayMin;     // he lingers for an in-game hour, then heads home
   visitorNudgeAt = 0;
   if (!state.kuromi) state.kuromi = { room: currentRoom, x: 0.2, z: 0.7, px: 50, py: 64 };
   saveState();
   sound('chime');
+  renderDock();
   startKuromiPlacement(true);
 }
 
-/* Danny's in-game hour is up: he says thanks, walks back out through the pink door and is gone until the next day's visit. */
-function dismissVisitor(opts = {}) {
-  if (state.visitor.status !== 'gifted' || state.visitor.left) return;
-  state.visitor.left = true;
+/* Noya's gift: a box of heart chocolates the player can eat from the dock. She stays two in-game hours. */
+function giveChocolates() {
+  const def = VISITOR_DEFS.noya; const v = visitorState('noya');
+  if (v.status !== 'invited') return;
+  v.status = 'gifted';
+  v.left = false;
+  v.leaveAt = state.totalMinutes + def.stayMin;     // about two in-game hours from the gift
+  visitorNudgeAt = 0;
+  state.chocolates = Math.min(99, (state.chocolates || 0) + (def.giftCount || 6));
+  saveState();
+  sound('chime');
+  heartBurst(6);
+  spawnFx('star', 4, { x: 50, y: 30 });
+  showToast(`Noya gave you ${def.giftCount || 6} heart chocolates! Tap “Eat a chocolate” in the dock for a sweet treat.`, 'heart');
+  lastHotspotSig = '';
+  renderHotspots(); renderDock(); updateHUD();
+}
+
+/* The eating animation that floats over the room (works in both the 3D view and the 2D fallback):
+   a heart chocolate rises to Rin's mouth, gets nibbled away, crumbs bounce off and hearts pop out. */
+function spawnChocEatFx(origin) {
+  const layer = $('#fxLayer'); if (!layer) return;
+  const ox = clamp(origin && Number.isFinite(origin.x) ? origin.x : 30, 8, 92);
+  const oy = clamp(origin && Number.isFinite(origin.y) ? origin.y : 50, 10, 90);
+  const el = document.createElement('span');
+  el.className = 'choc-eat';
+  el.style.left = `${ox}%`; el.style.top = `${oy}%`;
+  el.innerHTML = `<span class="choc-eat-art">${chocolateSvg()}</span>`
+    + `<span class="choc-crumb c1" aria-hidden="true"></span><span class="choc-crumb c2" aria-hidden="true"></span><span class="choc-crumb c3" aria-hidden="true"></span>`
+    + `<span class="choc-eat-nom" aria-hidden="true">nom!</span>`;
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 2700);
+}
+
+/* Eat one of Noya's heart chocolates: Rin lifts it to her lips in 3D, a chocolate flies up in the 2D layer,
+   and it's worth a little joy and bond. */
+function eatChocolate() {
+  if (!(state.chocolates > 0)) { showToast('No chocolates left — Noya can bring more next time!', 'heart'); return; }
+  state.chocolates--;
+  state.needs.joy = clamp((state.needs.joy ?? 66) + 4);
+  addBond(1);
+  state.actionMood = { key: 'happy', label: 'Chocolate o\u2019clock', until: Date.now() + 2800, line: '\u201cMmm… heart chocolates are the best.\u201d' };
+  sound('chime');
+  if (diorama) { try { diorama.danaiEat(); } catch (e) { /* ignore */ } }
+  let origin = { x: 30, y: 50 };
+  if (diorama) { try { const p = diorama.danaiScreen(); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) origin = p; } catch (e) { /* ignore */ } }
+  spawnChocEatFx(origin);
+  heartBurst(3);
+  spawnFx('heart', 2, { x: origin.x, y: Math.max(10, origin.y - 16) });
+  spawnFx('star', 2, { x: origin.x + 8, y: Math.max(10, origin.y - 6) });
+  showToast(state.chocolates > 0 ? `Rin savours a heart chocolate — so sweet! ${state.chocolates} left. +joy` : 'Rin savours the last heart chocolate — so sweet! +joy', 'heart');
+  saveState();
+  lastDockSig = '';
+  renderDock(); updateHUD();
+}
+
+/* A visitor's stay is up (or the day has moved on): they wave goodbye and head out through the pink door. */
+function dismissVisitor(opts = {}, key = null) {
+  const k = key || activeVisitorKey();
+  if (!k) return;
+  const def = VISITOR_DEFS[k]; const v = visitorState(k);
+  if ((v.status !== 'gifted' && v.status !== 'invited') || v.left) return;
+  v.left = true; v.leaveAt = 0;
+  visitorNudgeAt = 0;
   saveState();
   lastHotspotSig = '';
-  if (diorama) { try { diorama.visitorLeave(); } catch (e) { /* ignore */ } }
+  if (diorama) { try { diorama.visitorLeave(k); } catch (e) { /* ignore */ } }
   renderHotspots(); renderDock();
   if (opts.quiet) return;
-  if (currentRoom === 'living') showBubble('<b>Danny heads home!</b> “Thanks for having me — take good care of Kuromi!” He gives Mochi one last scratch and lets himself out.', 4800);
-  else showToast('Danny has headed home — he stayed for a little while after giving you Kuromi. See you around!', 'heart');
+  if (currentRoom === 'living') showBubble(def.leaveBubble, 4800);
+  else showToast(def.leaveToast, 'heart');
+}
+
+/* Keep the visitor calendar honest after the clock jumps or a new day starts. */
+function reconcileVisitors() {
+  let changed = false;
+  for (const key of VISITOR_KEYS) {
+    const def = VISITOR_DEFS[key]; const v = visitorState(key);
+    const today = dayNow();
+    const onDay = v.day === today;
+    if (!onDay) {
+      // The clock moved on (or back): cancel rings and send anyone lingering home. A declined visitor
+      // from an earlier day is eligible again. 'gifted' + left stays recorded so they never come
+      // back a second time, even after winding the clock back.
+      if (v.status === 'ringing') {
+        const ov = document.getElementById('visitorOverlay');
+        if (ov && bookingVisitorKey === key) closeOverlay(ov);
+        v.status = 'none'; v.day = 0; v.rangAgain = false; changed = true;
+      } else if (v.status === 'declined') {
+        v.status = 'none'; v.day = 0; v.rangAgain = false; changed = true;
+      } else if (v.status === 'invited') {
+        v.status = 'none'; v.day = 0; v.rangAgain = false; v.left = false; v.leaveAt = 0;
+        if (diorama) { try { diorama.visitorHide(key); } catch (e) { /* ignore */ } }
+        changed = true;
+      } else if (v.status === 'gifted' && !v.left) {
+        dismissVisitor({ quiet: true }, key);
+        changed = true;
+      }
+    }
+    // Stay window over? (time may have been skipped forward while they were visiting)
+    const vv = visitorState(key);
+    if ((vv.status === 'gifted' || vv.status === 'invited') && !vv.left && vv.leaveAt > 0 && state.totalMinutes >= vv.leaveAt) {
+      if (vv.status === 'invited') {
+        // never got to chat: they head home, and may ring again later the same day
+        vv.status = 'none'; vv.day = 0; vv.rangAgain = false; vv.leaveAt = 0;
+        if (diorama) { try { diorama.visitorHide(key); } catch (e) { /* ignore */ } }
+        showToast(`${def.name} couldn\u2019t stay any longer and headed home.`, 'heart');
+      } else {
+        dismissVisitor({ quiet: false }, key);
+      }
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/* ---------------- Time controls: back an hour, forward an hour, skip to next morning ---------------- */
+
+/* Applies a jump in the in-game clock. Works even while paused. Handles visitor scheduling,
+   the day-change bookkeeping, daily moments and the HUD. */
+function applyTimeJump(targetMinutes, note) {
+  if (!state.onboarded) return;
+  const beforeDay = dayNow();
+  state.totalMinutes = Math.max(0, Number(targetMinutes) || 0);
+  const afterDay = dayNow();
+  // A doorbell ringing for the old moment is cancelled; today's visitor can ring again after the jump.
+  const ov = document.getElementById('visitorOverlay');
+  if (ov && ov.querySelector('[data-action="visitor-invite"]')) {
+    closeOverlay(ov);
+    for (const key of VISITOR_KEYS) { const v = visitorState(key); if (v.status === 'ringing') { v.status = 'none'; v.day = 0; v.rangAgain = false; } }
+  }
+  reconcileVisitors();
+  parkReconcile();                          // a park guest whose stay ran out during the jump heads home
+  if (currentRoom === 'park' && !parkOpenAt(hourNow())) {
+    leavePark(true);                        // the sun's gone down: the park closes and Rin heads home
+    note = note || 'The sun has gone down \u2014 Maplewood Park is closed. You and Mochi headed home!';
+  }
+  updateParkTab();
+  if (afterDay !== lastDaySeen) {
+    lastDaySeen = afterDay;
+    ensureDaily();
+    renderCarePanel();
+    if (afterDay > beforeDay && !note) showToast(`Day ${afterDay} in the flat — fresh daily moments are ready!`, 'sun');
+    lastHotspotSig = '';
+  }
+  lastClockIcon = '';
+  lastDockSig = '';
+  updateHUD();
+  renderHotspots(); renderDock();
+  saveState();
+  if (note) showToast(note, 'clock');
+  // Give the new time of day a beat to settle, then let today's visitor knock if it's their day.
+  clearTimeout(applyTimeJump._ring);
+  applyTimeJump._ring = setTimeout(() => { planVisitorRing(2600); }, 500);
+}
+
+function timeBack() {
+  if (!state.onboarded) return;
+  const target = Math.max(0, state.totalMinutes - 60);
+  if (target === state.totalMinutes) { showToast('This is the very start of Day 1 — you can\u2019t go back any further.', 'clock'); return; }
+  applyTimeJump(target, `Wound back an hour → ${fmtTime(target)} · Day ${Math.floor(target / 1440) + 1}`);
+}
+
+function timeForward() {
+  if (!state.onboarded) return;
+  const target = state.totalMinutes + 60;
+  applyTimeJump(target, `Fast-forwarded an hour → ${fmtTime(target)} · Day ${Math.floor(target / 1440) + 1}`);
+}
+
+function skipDay() {
+  if (!state.onboarded) return;
+  const today = dayNow();
+  const target = today * 1440 + 510;          // next day, 08:30 in the morning
+  applyTimeJump(target, `Skipped ahead to Day ${today + 1} · 08:30 — good morning!`);
+}
+
+/* Wind the clock back a whole day (24 in-game hours, same time of day). Park memories are kept
+   per day, so going back to a day you already visited brings back the same encounter and chats;
+   park guest stays and any ringing visitor from the later day are cleared by applyTimeJump. */
+function timeBackDay() {
+  if (!state.onboarded) return;
+  if (state.totalMinutes < 1440) { showToast('This is already Day 1 — there\u2019s no earlier day to go back to.', 'clock'); return; }
+  const target = state.totalMinutes - 1440;
+  applyTimeJump(target, `Wound back a whole day \u2192 ${fmtTime(target)} \u00b7 Day ${Math.floor(target / 1440) + 1}`);
+}
+
+/* ---------------- Maplewood Park (a real 3D room, daytime only) ----------------
+   The park is not an overlay: `currentRoom` becomes 'park' and the stage renders the 3D park with
+   Rin, Mochi and the day's one encounter (a neighbour + their animal, or the robber). Rin's indoor
+   room stays in `state.room`, and Mochi stays wherever he lives (`state.catRoom`), so stepping out
+   of the park and back home puts everything back the way it was. */
+
+let parkCardSig = '';
+
+function parkIsOpenNow() { return parkOpenAt(hourNow()); }
+
+/** The guest friend who is currently visiting the flat (and their stay hasn't run out), or null. */
+function parkGuestHere() {
+  return parkGuestActive(state, state.totalMinutes) ? parkGuestKey(state) : null;
+}
+
+/** Send a visiting park friend (and their animal) home again. */
+function parkLeaveGuest(opts = {}) {
+  const key = parkGuestKey(state);
+  const g = state.park && state.park.guest;
+  if (!key || !g) return false;
+  state.park.guest = null;
+  saveState();
+  const def = PARK_NEIGHBOURS[key];
+  if (diorama) {
+    try { if (opts.quiet) diorama.visitorHide(key); else diorama.visitorLeave(key); } catch (e) { /* ignore */ }
+  }
+  lastHotspotSig = ''; renderHotspots(); renderDock();
+  if (!opts.quiet) {
+    if (currentRoom === 'living') {
+      showBubble(`<b>${def.name} and ${def.pet.name} head home!</b> \u201cThanks for having us, Rin \u2014 see you in the park!\u201d`, 4400);
+      speakVoice(key, 'Thanks for having us, Rin \u2014 see you in the park!', { delay: 0.15 });
+    } else showToast(`${def.name} and ${def.pet.name} have headed home. See you in the park!`, 'heart');
+  }
+  planVisitorRing(6500);
+  return true;
+}
+
+/** Bring the visiting park friend into the living room if their stay is still going (and show them off). */
+function parkShowGuest() {
+  const key = parkGuestHere();
+  if (!key || currentRoom !== 'living' || !diorama) return false;
+  let came = false;
+  try { came = diorama.visitorCome(key); } catch (e) { came = false; }
+  if (came) {
+    try { diorama.visitorTalk(2600, key); } catch (e) { /* ignore */ }
+    speakVoice(key, PARK_NEIGHBOURS[key].guestHi, { delay: 0.4 });   // the visiting friend says hi in their own voice
+    // First time this friend visits the flat they bring Rin a housewarming keepsake, which is
+    // then placed along the front of the living room and listed in the phone's Keepsakes app.
+    const gift = parkGiveGift(state, key);
+    if (gift) {
+      saveState();
+      const def = PARK_NEIGHBOURS[key];
+      try { diorama.setParkGifts(parkGiftProps()); } catch (e) { /* ignore */ }
+      sound('chime'); heartBurst(5); spawnFx('star', 4, { x: 50, y: 30 });
+      setTimeout(() => showToast(`${def.name} brought you a housewarming gift: ${gift.name}! It\u2019s on display in your living room.`, 'heart'), 900);
+    }
+    lastHotspotSig = ''; renderHotspots(); renderDock();
+  }
+  return came;
+}
+
+/** Keep park guest stays honest: when their 90 minutes are up (or the clock jumped past it), they go home. */
+function parkReconcile() {
+  const g = state.park && state.park.guest;
+  if (!g) return false;
+  if (parkGuestActive(state, state.totalMinutes)) return false;
+  parkLeaveGuest({ quiet: false });
+  return true;
+}
+
+/* ---- the encounter card: a small panel tucked into the bottom of the stage ---- */
+
+function parkChat() {
+  if (currentRoom !== 'park') return;
+  const rec = parkDayEncounter(state, dayNow());
+  if (!rec || rec.key === 'robber') return;
+  const key = rec.key; const def = PARK_NEIGHBOURS[key]; if (!def) return;
+  const first = !rec.chatted;
+  const res = parkChatWith(state, key, rec.day);
+  if (!res) return;
+  saveState();
+  if (diorama) { try { diorama.parkGreet(); } catch (e) { /* ignore */ } }
+  sound('chime');
+  heartBurst(first ? 3 : 2);
+  if (first && def.kind === 'friend') {
+    if (res.friend && res.days === FRIEND_DAYS_NEEDED) showToast(`You and ${def.name} are friends now! Invite ${def.name} and ${def.pet.name} home to play with Mochi.`, 'heart');
+    else if (res.days < FRIEND_DAYS_NEEDED) showToast(`${def.name} will remember today \u2014 met on ${res.days} of ${FRIEND_DAYS_NEEDED} days.`, 'heart');
+    else showToast(`Lovely to see ${def.name} again \u2014 met on ${res.days} days so far.`, 'heart');
+  }
+  renderParkCard(true);
+  // The neighbour's newest line (only res.lines, never a card re-render) is spoken in their voice.
+  const said = (res.lines && res.lines[res.lines.length - 1]) || def.hello;
+  speakVoice(key, said);
+}
+
+function parkPetThem() {
+  if (currentRoom !== 'park') return;
+  const rec = parkDayEncounter(state, dayNow());
+  if (!rec || rec.key === 'robber') return;
+  const key = rec.key; const def = PARK_NEIGHBOURS[key]; if (!def) return;
+  if (!parkPetWith(state, key, rec.day)) return;
+  saveState();
+  if (diorama) { try { diorama.parkPet(); } catch (e) { /* ignore */ } }
+  sound('purr');
+  heartBurst(2);
+  state.actionMood = { key: 'happy', label: `Fussing ${def.pet.name}`, until: Date.now() + 2800, line: def.petReact };
+  lastDockSig = '';
+  renderParkCard(true);
+  renderDockIfIdle();
+  speakVoice('mochi', def.petReact || (def.pet && def.pet.line) || '', { gain: 0.9 });   // a short pet chirp
+}
+
+/* The park card's friend button simply opens the phone; invites themselves are sent from
+   the Contacts app (or the Phone button in the top bar) once you're good friends. */
+function parkInvite() { openPhone('contacts'); }
+
+/* ---------------- Rin's phone: pull it out to invite friends round or look at keepsakes ---------------- */
+
+let phoneTab = 'contacts';
+
+/** The keepsake props that have been given to Rin, for the 3D living room display. */
+function parkGiftProps() {
+  const got = (state.park && state.park.gifts) || {};
+  return Object.keys(got).map((k) => parkGiftFor(k)).filter(Boolean).map((g) => g.prop);
+}
+
+function openPhone(tab = 'contacts') {
+  if (!state.onboarded) return;
+  if (tab === 'contacts' || tab === 'keepsakes') phoneTab = tab;
+  existingClose('cameraOverlay');
+  existingClose('phoneOverlay');
+  const el = document.createElement('div');
+  el.className = 'overlay phone-overlay'; el.id = 'phoneOverlay';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Rin\u2019s phone');
+  el.innerHTML = `<div class="sheet phone-sheet">
+    <div class="phone-shell">
+      <div class="phone-notch" aria-hidden="true"></div>
+      <div class="phone-status"><span id="phoneClock">${fmtTime(state.totalMinutes)}</span><span class="phone-sig" aria-hidden="true">Maplewood \u25ae\u25ae\u25ae\u25af</span></div>
+      <div class="phone-screen">
+        <header class="phone-head">
+          <div><p class="phone-eyebrow">Rin\u2019s phone</p><h2 id="phoneTitle">${phoneTab === 'contacts' ? 'Neighbours' : 'Keepsakes'}</h2></div>
+          <button class="phone-close" type="button" data-action="close-overlay" aria-label="Put the phone away">\u2715</button>
+        </header>
+        <div class="phone-tabs" role="tablist" aria-label="Phone apps">
+          <button class="phone-tab${phoneTab === 'contacts' ? ' is-on' : ''}" type="button" role="tab" aria-selected="${phoneTab === 'contacts'}" data-action="phone-tab" data-arg="contacts">\u{1F465} Contacts</button>
+          <button class="phone-tab${phoneTab === 'keepsakes' ? ' is-on' : ''}" type="button" role="tab" aria-selected="${phoneTab === 'keepsakes'}" data-action="phone-tab" data-arg="keepsakes">\u{1F381} Keepsakes</button>
+        </div>
+        <div class="phone-body" id="phoneBody"></div>
+      </div>
+      <div class="phone-home" aria-hidden="true"></div>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  openOverlay(el);
+  renderPhone();
+  // 3D: the camera eases into first person and Rin lifts her phone up in front of us.
+  // (In the 2D fallback there is no diorama, so it stays the centred overlay it always was.)
+  if (diorama && typeof diorama.setPhoneView === 'function') { try { diorama.setPhoneView('messages'); } catch (e) { /* ignore */ } }
+  holdTime(true);
+}
+
+function renderPhone() {
+  const ov = document.getElementById('phoneOverlay'); if (!ov) return;
+  const body = ov.querySelector('#phoneBody'); if (!body) return;
+  const title = ov.querySelector('#phoneTitle'); if (title) title.textContent = phoneTab === 'contacts' ? 'Neighbours' : 'Keepsakes';
+  const clock = ov.querySelector('#phoneClock'); if (clock) clock.textContent = fmtTime(state.totalMinutes);
+  ov.querySelectorAll('.phone-tab').forEach((b) => {
+    const on = b.dataset.arg === phoneTab;
+    b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const guestKey = parkGuestHere();
+  if (phoneTab === 'contacts') {
+    const friendKeys = Object.keys(PARK_NEIGHBOURS).filter((k) => PARK_NEIGHBOURS[k].kind === 'friend');
+    const rows = friendKeys.map((k) => {
+      const def = PARK_NEIGHBOURS[k]; const pet = def.pet;
+      const days = parkFriendDays(state, k).length;
+      const friend = parkIsFriend(state, k);
+      const hasGift = parkHasGift(state, k);
+      const visiting = guestKey === k;
+      let status, action = '';
+      if (visiting) {
+        status = `\u{1F3E0} Visiting your flat right now with ${pet.name}!`;
+        action = `<button class="phone-invite" type="button" disabled>Visiting now</button>`;
+      } else if (friend) {
+        status = `\u{1F496} Good friends${hasGift ? ` \u00b7 brought you the ${def.gift.name}` : ''}. ${pet.name} would love to play with Mochi.`;
+        action = guestKey
+          ? `<button class="phone-invite" type="button" disabled>One guest at a time</button>`
+          : `<button class="phone-invite" type="button" data-action="phone-invite" data-arg="${k}" aria-label="Invite ${def.name} and ${pet.name} round">Invite round</button>`;
+      } else {
+        const left = parkFriendDaysLeft(state, k);
+        status = `\u{1F331} Met on ${Math.min(days, FRIEND_DAYS_NEEDED)} of ${FRIEND_DAYS_NEEDED} days \u2014 chat in the park on ${left} more day${left === 1 ? '' : 's'} to become good friends.`;
+        action = `<button class="phone-invite" type="button" disabled>${left} more day${left === 1 ? '' : 's'} to go</button>`;
+      }
+      const initial = def.name.slice(0, 1);
+      return `<article class="phone-contact${friend ? ' is-friend' : ''}${visiting ? ' is-visiting' : ''}">
+        <div class="phone-avatar" aria-hidden="true"><b>${initial}</b><i>${pet.name.slice(0, 1)}</i></div>
+        <div class="phone-contact-main">
+          <h3>${def.name} <span>&amp; ${pet.name} the ${pet.species}</span></h3>
+          <p>${status}</p>
+        </div>
+        ${action}
+      </article>`;
+    }).join('');
+    body.innerHTML = `<p class="phone-note">Chat with a neighbour in Maplewood Park on <b>${FRIEND_DAYS_NEEDED} different days</b> and they\u2019ll become a good friend you can invite round. Danny and Noya are easy to find; everyone else turns up on their own days.</p>${rows}
+      <p class="phone-foot">One guest at a time \u00b7 visits last about an hour and a half \u00b7 first visits bring a keepsake</p>`;
+  } else {
+    const got = Object.keys(PARK_NEIGHBOURS).filter((k) => parkHasGift(state, k));
+    const items = got.map((k) => {
+      const def = PARK_NEIGHBOURS[k]; const g = def.gift;
+      return `<article class="phone-keepsake">
+        <div class="phone-gift-badge" aria-hidden="true">\u{1F381}</div>
+        <div><h3>${g.name}</h3><p class="phone-from">from ${def.name}${parkGiftFor(k) ? ` and ${def.pet.name}` : ''}</p><p>${g.desc}</p></div>
+      </article>`;
+    }).join('');
+    const missing = Object.keys(PARK_NEIGHBOURS).filter((k) => PARK_NEIGHBOURS[k].kind === 'friend' && !parkHasGift(state, k));
+    body.innerHTML = got.length
+      ? `<p class="phone-note">Housewarming keepsakes from your park friends \u2014 on display along the front of your living room.</p>${items}
+         ${missing.length ? `<p class="phone-foot">Still to come first time they visit: ${missing.map((k) => PARK_NEIGHBOURS[k].name).join(', ')}.</p>` : '<p class="phone-foot">Every park friend has brought you their keepsake now!</p>'}`
+      : `<div class="phone-empty"><p class="phone-empty-emoji" aria-hidden="true">\u{1F381}</p><h3>No keepsakes yet</h3><p>Become good friends with a neighbour (chat on ${FRIEND_DAYS_NEEDED} different days), then invite them round from <b>Contacts</b>. The first time each friend visits they bring Rin a little housewarming gift, which appears in your living room.</p></div>`;
+  }
+}
+
+/** Invite a good friend round from the phone: they head to the living room with their animal. */
+function phoneInvite(key) {
+  const def = PARK_NEIGHBOURS[key];
+  if (!def || def.kind !== 'friend' || !parkIsFriend(state, key)) return;
+  const other = parkGuestHere();
+  if (other) {
+    showToast(`${PARK_NEIGHBOURS[other].name} and ${PARK_NEIGHBOURS[other].pet.name} are still visiting at home \u2014 one guest at a time!`, 'heart');
+    sound('pop');
+    return;
+  }
+  if (!parkStartGuest(state, key, state.totalMinutes)) return;
+  const phone = document.getElementById('phoneOverlay'); if (phone) closeOverlay(phone);
+  saveState();
+  sound('pop');
+  const arrive = () => {
+    saveState();
+    sound('door');
+    showToast(`${def.inviteYes}`, 'heart');
+    const came = parkShowGuest();
+    if (came) showBubble(`<b>${def.name} and ${def.pet.name} are here!</b> ${def.guestHi} They\u2019ll stay about an hour and a half \u2014 Mochi is thrilled.`, 5200);
+    updateParkTab();
+  };
+  if (currentRoom === 'park') leavePark(true);
+  if (currentRoom !== 'living') switchRoom('living', arrive); else arrive();
+}
+
+function parkHeadHome() { leavePark(); }
+
+/** Draw (or refresh) the park encounter card over the stage. */
+function renderParkCard(force = false) {
+  const stage = $('#stage'); if (!stage) return;
+  const inPark = currentRoom === 'park' && !!state.park;
+  let card = document.getElementById('parkCard');
+  if (!inPark) {
+    if (card) card.remove();
+    parkCardSig = '';
+    stage.classList.remove('park-open');
+    updatePhoneBadge();
+    return;
+  }
+  const rec = parkDayEncounter(state, dayNow());
+  const guestKey = parkGuestHere();
+  const sig = [rec.day, rec.key, rec.chatted ? 1 : 0, rec.met ? rec.met.chats : 0, rec.met ? rec.met.petLine : '', guestKey || '', rec.robbed ? 1 : 0, Math.floor(hourNow())].join('|');
+  if (!force && card && parkCardSig === sig) return;
+  parkCardSig = sig;
+  const day = rec.day;
+  const hh = Math.floor(hourNow());
+  const kind = parkKind(rec.key);
+  let html = '';
+  if (kind === 'robber') {
+    const R = PARK_ROBBER;
+    const robLine = rec.robbed
+      ? (rec.stolen > 0
+        ? `He dips into your treat-token pouch and is over the fence before you can blink \u2014 <b>${rec.stolen} treat token${rec.stolen === 1 ? '' : 's'}</b> gone.`
+        : 'He rummages through your pockets and comes up with nothing but fluff and a bus ticket. He looks personally offended.')
+      : R.hello;
+    html = `
+      <div class="pk-head">
+        <p class="pk-eyebrow">Day ${day} \u00b7 ${pad(hh)}:00 \u00b7 Maplewood Park</p>
+        <h3 class="pk-title">${R.name} <span>${R.role}</span></h3>
+      </div>
+      <div class="pk-log" id="pkLog" tabindex="0" role="log" aria-label="Chat with ${R.name}">
+        <p class="pk-say pk-after">${robLine} ${rec.robbed ? R.lines[day % R.lines.length] : ''}</p>
+      </div>
+      <div class="pk-foot">
+        <p class="pk-hint">A 1-in-20 sort of day. Keep an eye on your treat tokens!</p>
+        <div class="pk-actions">
+          <button class="btn btn-paper pk-btn pk-leave" type="button" data-action="park-leave">Head home with Mochi</button>
+        </div>
+      </div>`;
+  } else {
+    const def = PARK_NEIGHBOURS[rec.key];
+    const pet = def.pet;
+    const isFriendType = def.kind === 'friend';
+    const days = parkFriendDays(state, rec.key).length;
+    const friend = parkIsFriend(state, rec.key);
+    const lines = rec.met ? rec.met.lines : [def.hello];
+    const petLine = rec.met && rec.met.petLine ? rec.met.petLine : '';
+    let hint;
+    if (!isFriendType) {
+      hint = `${def.name} is a one-off character \u2014 a chance meeting you won\u2019t get again, so enjoy it while it lasts!`;
+    } else if (friend) {
+      if (guestKey === rec.key) hint = `\u{1F3E0} ${def.name} and ${pet.name} are at your flat right now \u2014 head home to see them!`;
+      else if (guestKey) hint = `${PARK_NEIGHBOURS[guestKey].name} and ${PARK_NEIGHBOURS[guestKey].pet.name} are already visiting at home. One guest at a time.`;
+      else hint = `\u{1F496} You\u2019re good friends! Pull out your \u{1F4F1} phone and invite ${def.name} and ${pet.name} round to the flat.`;
+      if (parkHasGift(state, rec.key)) hint += ` They\u2019ve already brought you the ${def.gift.name}.`;
+    } else {
+      const left = FRIEND_DAYS_NEEDED - days;
+      hint = `\u{1F331} Chat on ${left} more day${left === 1 ? '' : 's'} to become friends \u2014 met on ${Math.min(days, FRIEND_DAYS_NEEDED)} of ${FRIEND_DAYS_NEEDED} different days.`;
+    }
+    html = `
+      <div class="pk-head">
+        <p class="pk-eyebrow">Day ${day} \u00b7 ${pad(hh)}:00 \u00b7 Maplewood Park${rec.key === 'harry' && day === 1 ? ' \u00b7 your first visit!' : ''}</p>
+        <h3 class="pk-title">${def.name} <span>${def.role}</span></h3>
+        <p class="pk-pet-name">with <b>${pet.name}</b> the ${pet.species}</p>
+      </div>
+      <div class="pk-log" id="pkLog" tabindex="0" role="log" aria-label="Chat with ${def.name} and ${pet.name}">
+        <p class="pk-say">${lines.map((l) => `<span class="pk-line"><b class="pk-who">${def.name}</b>${l}</span>`).join('')}</p>
+        ${petLine ? `<p class="pk-pet"><b>${pet.name}</b>${petLine}</p>` : ''}
+      </div>
+      <div class="pk-foot">
+        <p class="pk-hint">${hint}</p>
+        <div class="pk-actions">
+          <button class="btn btn-primary pk-btn" type="button" data-action="park-chat">${rec.chatted ? 'Chat again' : `Say hello to ${def.name}`}</button>
+          <button class="btn btn-paper pk-btn" type="button" data-action="park-pet">Pet ${pet.name}</button>
+          ${isFriendType && friend ? `<button class="btn btn-primary pk-btn pk-invite" type="button" data-action="open-phone" data-arg="contacts">\u{1F4F1} Open phone to invite</button>` : ''}
+          <button class="btn btn-paper pk-btn pk-leave" type="button" data-action="park-leave">Head home</button>
+        </div>
+      </div>`;
+  }
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'parkCard';
+    card.className = 'pk-card';
+    card.setAttribute('role', 'region');
+    card.setAttribute('aria-label', 'Maplewood Park encounter');
+    stage.appendChild(card);
+  }
+  card.innerHTML = html;
+  const pkLog = card.querySelector('#pkLog');
+  if (pkLog) pkLog.scrollTop = pkLog.scrollHeight;
+  stage.classList.add('park-open');
+  updatePhoneBadge();
+}
+
+/** Step out to Maplewood Park: one encounter a day, Harry on the very first visit. */
+function enterPark() {
+  if (!state.onboarded) return;
+  if (currentRoom === 'park') { leavePark(); return; }
+  if (!parkIsOpenNow()) {
+    showToast('Maplewood Park is closed after dark \u2014 it\u2019s only open in daytime (09:00\u201318:00). Press \u23e9 to skip to morning!', 'moon');
+    sound('pop');
+    return;
+  }
+  if (chase) endPlayRound({ silent: true });
+  cancelTreatToss(true);
+  closeMiniGame();
+  // A visiting park friend or a day visitor who is still around slips away while we're out.
+  if (parkGuestHere()) parkLeaveGuest({ quiet: true });
+  const av = activeVisitorKey();
+  if (av) dismissVisitor({ quiet: true }, av);
+  // A doorbell that is mid-ring goes back on the calendar: they'll knock again after the park.
+  const bell = document.getElementById('visitorOverlay');
+  if (bell) {
+    const bellKey = bookingVisitorKey;
+    closeOverlay(bell);
+    const bv = bellKey ? visitorState(bellKey) : null;
+    if (bv && bv.status === 'ringing') { bv.status = 'none'; bv.day = 0; }
+  }
+  while (overlayStack.length) { const top = overlayStack[overlayStack.length - 1]; if (top.id === 'welcomeOverlay') break; closeOverlay(top); }
+  clearTimeout(visitorRingTimer); visitorRingTimer = 0;
+
+  const day = dayNow();
+  const rec = parkDayEncounter(state, day);
+  let robbedNow = false;
+  if (rec.key === 'robber' && !rec.robbed) {
+    rec.robbed = true;
+    const { stolen, left } = parkRobberSteal(state.coins);
+    rec.stolen = stolen;
+    state.coins = left;
+    robbedNow = true;
+  }
+  clearTimeout(roomWalkTimer); roomWalkTimer = 0;
+  clearTimeout(roomWalkGuard); roomWalkGuard = 0;
+  voiceHush();
+  pendingDoorEnter = false; pendingCatEnter = false;
+  currentRoom = 'park';
+  saveState();
+  const bub = $('#bubble'); if (bub) bub.classList.remove('show');
+  renderStage();
+  sound('door');
+  if (robbedNow) {
+    sound('pop');
+    if (rec.stolen > 0) { showToast(`A pickpocket in the park swiped ${rec.stolen} treat token${rec.stolen === 1 ? '' : 's'}!`, 'park'); spawnFx('heart', 1, { x: 50, y: 46 }); }
+    else showToast('A pickpocket tries his luck in the park \u2014 your pockets are empty, so he leaves in a huff.', 'park');
+    updateHUD();
+  } else if (rec.key === 'robber') {
+    showToast('The Maplewood Mugger is long gone \u2014 best keep your treat tokens close.', 'park');
+  } else if (diorama) {
+    try { diorama.parkGreet(); } catch (e) { /* ignore */ }
+  }
+  // Stepping into the park is an interaction: today's neighbour greets Rin once (never on card re-renders).
+  if (rec.key !== 'robber' && !rec.chatted) {
+    const pdef = PARK_NEIGHBOURS[rec.key];
+    if (pdef) speakVoice(rec.key, pdef.hello, { delay: 0.45, gain: 0.9 });
+  }
+  updateParkTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/** Leave the park for the indoor room Rin came from (Mochi comes too). */
+function leavePark(silent = false) {
+  if (currentRoom !== 'park') return;
+  const home = (ROOMS[state.room] && state.room !== 'park') ? state.room : 'living';
+  voiceHush();                                   // leaving the park cuts off any park chatter still playing
+  currentRoom = home;
+  if (diorama) { try { diorama.parkClearEncounter(); } catch (e) { /* ignore */ } }
+  pendingDoorEnter = false; pendingCatEnter = false;
+  clearTimeout(roomWalkTimer); roomWalkTimer = 0; clearTimeout(roomWalkGuard); roomWalkGuard = 0;
+  renderStage();
+  sound('pop');
+  if (!silent) showToast('You head home from the park with Mochi. What a lovely afternoon!', 'park');
+  if (parkGuestHere()) { parkShowGuest(); }
+  else planVisitorRing(2400);
+  updateParkTab();
+}
+
+/* The rooms nav shows the park tab dimmed outside opening hours. */
+function updateParkTab() {
+  const tab = $('#roomNav .room-tab-park');
+  if (!tab) return;
+  const open = parkIsOpenNow();
+  if (tab.classList.contains('is-night') === open) tab.classList.toggle('is-night', !open);
+  const inPark = currentRoom === 'park';
+  if (tab.classList.contains('is-here') !== inPark) tab.classList.toggle('is-here', inPark);
+  tab.setAttribute('aria-pressed', inPark ? 'true' : 'false');
+  tab.setAttribute('aria-label', open ? 'Maplewood Park \u2014 open now' : 'Maplewood Park \u2014 closed after dark');
+  tab.title = open ? 'Visit Maplewood Park (daytime only)' : 'The park is closed after dark (open 09:00\u201318:00)';
+  updatePhoneBadge();
 }
 
 /* Placement mode: in 3D tap the floor; in the 2D fallback tap the room picture. */
@@ -1051,7 +1893,7 @@ function onCanvasClick(e) {
   try { hit = diorama.pointerPick(e.clientX, e.clientY); } catch (err) { hit = null; }
   if (hit === 'cat') petCat(1);
   else if (hit === 'danai') talkToDanai();
-  else if (hit === 'danny') openVisitorChat();
+  else if (hit === 'danny' || hit === 'noya') openVisitorChat(hit);
   else if (hit === 'figurine') startKuromiPlacement(false);
   else if (hit && hit.indexOf('act:') === 0) onFurnitureAction(hit.slice(4));
   else if (hit === 'room' || hit === null) {
@@ -1063,6 +1905,11 @@ function onCanvasClick(e) {
     }
   }
 }
+
+/* The little home comforts (reading nook, tea table, kettle corner, oven, diary desk, yoga mat, toothbrush cup,
+   skincare set, shower stall) are ambient props for Rin's idle routines only — they are deliberately NOT
+   hotspots, so they have no click/hover action here. Rin still plays the matching routines on her own
+   (danaiTasks in scene3d.js), and the shower can be demoed with ?shower=1. */
 
 /* Clicking furniture in the 3D room triggers the matching activity. */
 function onFurnitureAction(act) {
@@ -1186,11 +2033,12 @@ function onCanvasMove(e) {
   if (chase && chase.active) { c.style.cursor = 'default'; return; }
   let hit = null;
   try { hit = diorama.pointerPick(e.clientX, e.clientY); } catch (err) { hit = null; }
-  c.style.cursor = (hit === 'cat' || hit === 'danai' || hit === 'danny' || hit === 'figurine' || (hit && hit.indexOf('act:') === 0)) ? 'pointer' : 'grab';
+  c.style.cursor = (hit === 'cat' || hit === 'danai' || hit === 'danny' || hit === 'noya' || hit === 'figurine' || (hit && hit.indexOf('act:') === 0)) ? 'pointer' : 'grab';
 }
 
 /* Re-project the 3D anchor points and the fluttering toy into DOM positions every frame. */
 function syncStageOverlays() {
+  syncPhoneUI();
   if (diorama && activeAnchors.length) {
     const rect = $('#scene3d') ? $('#scene3d').getBoundingClientRect() : null;
     for (const a of activeAnchors) {
@@ -1240,9 +2088,34 @@ function setupChrome() {
   const setIcon = $('#settingsBtn'); if (setIcon) setIcon.innerHTML = ICONS.settings;
   const custIcon = $('#customiseIcon'); if (custIcon) custIcon.innerHTML = ICONS.wardrobe;
   const restartIcon = $('#restartBtn'); if (restartIcon) restartIcon.innerHTML = RESTART_ICON;
+  const backIcon = $('#timeBackBtn'); if (backIcon) backIcon.innerHTML = TIME_BACK_ICON;
+  const fwdIcon = $('#timeForwardBtn'); if (fwdIcon) fwdIcon.innerHTML = TIME_FORWARD_ICON;
+  const skipIcon = $('#skipDayBtn'); if (skipIcon) skipIcon.innerHTML = SKIP_DAY_ICON;
+  const dayBackIcon = $('#dayBackBtn'); if (dayBackIcon) dayBackIcon.innerHTML = DAY_BACK_ICON;
+  const phoneIcon = $('#phoneBtnIcon'); if (phoneIcon) phoneIcon.innerHTML = ICONS.phone;
   updatePauseButton();
-  $('#roomNav').innerHTML = ROOM_ORDER.map((id) => `<button class="room-tab" type="button" role="tab" data-action="switch-room" data-arg="${id}" aria-selected="${id === currentRoom}" aria-label="${ROOMS[id].name}">${ICONS[id]}<span>${ROOMS[id].short}</span></button>`).join('');
+  $('#roomNav').innerHTML = ROOM_ORDER.map((id) => `<button class="room-tab" type="button" role="tab" data-action="switch-room" data-arg="${id}" aria-selected="${id === currentRoom}" aria-label="${ROOMS[id].name}">${ICONS[id]}<span>${ROOMS[id].short}</span></button>`).join('')
+    + `<button class="room-tab room-tab-park" type="button" role="button" data-action="open-park" aria-pressed="false" aria-label="Maplewood Park">${ICONS.park}<span>Park</span></button>`;
+  updateParkTab();
+  updatePhoneBadge();
   renderSoundButton();
+}
+
+/** Good friends who could be invited round right now (drives the badge on the phone button). */
+function phoneReadyFriends() {
+  if (!state.onboarded || parkGuestHere()) return [];
+  return Object.keys(PARK_NEIGHBOURS).filter((k) => PARK_NEIGHBOURS[k].kind === 'friend' && parkIsFriend(state, k));
+}
+
+/** Refresh the floating phone icon button: ready-friend count badge (and the screen-reader subtitle, if present). */
+function updatePhoneBadge() {
+  const btn = document.getElementById('phoneBtn'); if (!btn) return;
+  const ready = phoneReadyFriends();
+  const badge = document.getElementById('phoneBadge');
+  if (badge) { badge.hidden = ready.length === 0; badge.textContent = String(ready.length); }
+  btn.classList.toggle('has-ready', ready.length > 0);
+  const sub = document.getElementById('phoneFabSub');
+  if (sub) sub.textContent = ready.length ? `${ready.length} friend${ready.length === 1 ? '' : 's'} ready to invite` : 'Friends & keepsakes';
 }
 
 function renderSoundButton() {
@@ -1270,10 +2143,16 @@ function renderStage() {
       const catCame = pendingCatEnter;       // ...and Mochi followed her
       pendingDoorEnter = false; pendingCatEnter = false;
       // Mochi only appears in the room he is actually in (or in Rin's arms while she carries him);
-      // Rin can be anywhere on her own.
-      const catHere = (state.catRoom === currentRoom || state.carrying) && !(isNapping() && state.catRoom !== 'bedroom');
+      // Rin can be anywhere on her own. At the park he always comes along with Rin.
+      const inPark = currentRoom === 'park';
+      const catHere = inPark || ((state.catRoom === currentRoom || state.carrying) && !(isNapping() && state.catRoom !== 'bedroom'));
       diorama.setRoom(currentRoom, state, { fromDoor: viaDoor, fromCat: catCame, catHere });
       diorama.setCatCarried(!!state.carrying && catHere);
+      if (inPark) {
+        const prec = parkDayEncounter(state, dayNow());
+        try { diorama.parkSetEncounter(prec && prec.key !== 'robber' ? prec.key : null); } catch (e) { /* ignore */ }
+      }
+      try { diorama.setParkGifts(parkGiftProps()); } catch (e) { /* ignore */ }
       if (isNapping() && currentRoom === 'bedroom') diorama.goTo('nap');
     } catch (e) { console.warn('Room could not be built:', e); }
   }
@@ -1282,6 +2161,8 @@ function renderStage() {
   $('#roomPill').textContent = room.name;
   $('#phasePill').textContent = phaseInfo().name;
   lastHotspotSig = '';
+  renderParkCard();
+  updateParkTab();
   renderHotspots();
   renderDock();
   updateHUD();
@@ -1330,17 +2211,18 @@ function renderHotspots() {
     }
     let badge = anchorBadge(a.action, n, sleeping);
     let cls = 'hotspot' + (use3d ? '' : ' static');
-    // Danny: while he is waiting for the gift chat his chip stays on screen, pulses and says what to do
+    // Visitor (Danny or Noya): while they are waiting for the gift chat their chip stays on screen, pulses and says what to do
     if (action === 'visitor-talk') {
-      if (visitorWaiting()) {
+      const vkey = activeVisitorKey(); const vdef = vkey ? VISITOR_DEFS[vkey] : null;
+      if (vdef && visitorWaiting(vkey)) {
         cls += ' talk-needed';
-        label = 'Talk to Danny';
-        aria = 'Talk to Danny — he is waiting with a gift for you';
+        label = vdef.waitingTitle;
+        aria = vdef.waitingAria;
         badge = 'critical';
       } else {
         cls += ' talk-chat';
-        label = 'Chat with Danny';
-        aria = 'Chat with Danny';
+        label = vdef ? `Chat with ${vdef.name}` : 'Chat with your visitor';
+        aria = vdef ? `Chat with ${vdef.name}` : 'Chat with your visitor';
         if (!badge) badge = 'low';
       }
     }
@@ -1373,7 +2255,7 @@ function litterSubText(now = Date.now()) {
 }
 /* What the dock depends on besides the needs it is rendered with; updateHUD re-renders it when this changes. */
 function dockStateSig() {
-  return [currentRoom, state.carrying ? 1 : 0, state.catRoom, isNapping() ? 1 : 0, musicOn ? 1 : 0, state.kuromi ? state.kuromi.room : '', placingKuromi ? 1 : 0, state.visitor.status, state.visitor.left ? 1 : 0].join('|');
+  return [currentRoom, state.carrying ? 1 : 0, state.catRoom, isNapping() ? 1 : 0, musicOn ? 1 : 0, state.kuromi ? state.kuromi.room : '', placingKuromi ? 1 : 0, activeVisitorKey() || '', state.visitor.status, state.visitor.left ? 1 : 0, state.noya.status, state.noya.left ? 1 : 0, state.chocolates || 0].join('|');
 }
 let lastDockSig = '';
 
@@ -1383,9 +2265,15 @@ function renderDock() {
   // Dock alerts use the same thresholds as the care panel: lit below LOW, blinking below URGENT.
   const lowOn = (key) => needLow(key);
   const critOn = (key) => needCritical(key);
-  // Danny is waiting for his gift chat in the living room: a blinking "Talk to Danny" button sits first in the dock, in every room
-  if (visitorWaiting()) {
-    items.push({ action: 'visitor-talk', icon: 'heart', title: 'Talk to Danny', sub: currentRoom === 'living' ? 'He\u2019s here with a gift for you — say hi!' : 'He\u2019s waiting in the living room', accent: true, critical: true });
+  // The visitor is waiting for their gift chat in the living room: a blinking "Talk to …" button sits first in the dock, in every room
+  const waitingKey = activeVisitorKey();
+  if (waitingKey && visitorWaiting(waitingKey)) {
+    const wd = VISITOR_DEFS[waitingKey];
+    items.push({ action: 'visitor-talk', icon: 'heart', title: wd.waitingTitle, sub: currentRoom === 'living' ? wd.waitingSubHere : wd.waitingSubAway, accent: true, critical: true });
+  }
+  // Noya's heart chocolates: eat one straight from the dock for a little joy and bond
+  if (state.chocolates > 0) {
+    items.push({ action: 'eat-chocolate', icon: 'heart', title: 'Eat a chocolate', sub: `${state.chocolates} heart chocolate${state.chocolates === 1 ? '' : 's'} from Noya · +joy & bond`, accent: true });
   }
   if (currentRoom === 'living') {
     items.push({ action: 'play', icon: 'feather', title: toyRoundName(bestToy()), sub: `12s · in the 3D room`, accent: !tossMode, alert: lowOn('joy'), critical: critOn('joy') });
@@ -1549,6 +2437,7 @@ function updateHUD() {
   const clockChip = $('.chip-time');
   if (clockChip && clockChip.classList.contains('is-paused') !== paused) clockChip.classList.toggle('is-paused', paused);
   updatePauseButton();
+  updateParkTab();
   const clockStr = fmtTime(state.totalMinutes);
   const clockEl = $('#clockText'); if (clockEl.textContent !== clockStr) clockEl.textContent = clockStr;
   const dayStr = paused ? `Paused · Day ${dayNow()}` : `Day ${dayNow()} · ${p.name.toLowerCase()}`;
@@ -1585,7 +2474,7 @@ function renderHotspotsIfNeeded() {
   const sig = [currentRoom, state.catRoom, state.carrying ? 1 : 0, !!diorama, isNapping(),
     needLevel('hunger'), needLevel('water'), needLevel('joy'), needLevel('energy'), needLevel('coat'), needLevel('clean'), needLevel('litter'),
     Math.round(clamp(Number(state.bowls.food) || 0, 0, 1) * 20), Math.round(clamp(Number(state.bowls.water) || 0, 0, 1) * 20),
-    visitorPresent() ? 1 : 0, visitorWaiting() ? 1 : 0].join('|');
+    activeVisitorKey() || '', visitorPresent() ? 1 : 0, visitorWaiting() ? 1 : 0].join('|');
   if (sig !== lastHotspotSig) { lastHotspotSig = sig; renderHotspots(); }
 }
 
@@ -1729,6 +2618,109 @@ function hangPhoto(id) {
   sound('pop');
 }
 
+/* ---------------- Rin's camera: pull out her phone, aim (rear or selfie), press the shutter ---------------- */
+
+let camSelfie = false;                 // false = rear camera looking ahead, true = selfie camera in front of Rin
+
+function openCamera() {
+  if (!state.onboarded) return;
+  if (chase && chase.active) return;
+  // 2D fallback (no 3D view): keep the old instant-snapshot behaviour
+  if (!diorama || typeof diorama.setPhoneView !== 'function') { takePhoto(); return; }
+  existingClose('phoneOverlay');
+  existingClose('cameraOverlay');
+  camSelfie = false;
+  const el = document.createElement('div');
+  el.className = 'overlay camera-overlay'; el.id = 'cameraOverlay';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Rin\u2019s camera');
+  el.innerHTML = `<div class="cam-top">
+      <span class="cam-pill"><span class="cam-dot" aria-hidden="true"></span>Rin\u2019s camera</span>
+      <button class="phone-close cam-close" type="button" data-action="close-overlay" aria-label="Put the phone away">\u2715</button>
+    </div>
+    <p class="cam-hint" id="camHint"></p>
+    <div class="cam-flash" id="camFlash" aria-hidden="true"></div>
+    <div class="cam-bar">
+      <button class="cam-mode" type="button" id="camModeBtn" data-action="cam-mode" aria-label="Switch between the selfie and rear camera"></button>
+      <button class="cam-shutter" type="button" data-action="cam-shutter" aria-label="Take a photo"><span></span></button>
+      <button class="cam-flip" type="button" data-action="cam-mode" aria-label="Flip between the rear and selfie camera">\u21c4</button>
+    </div>`;
+  document.body.appendChild(el);
+  openOverlay(el);
+  applyCameraMode();
+  holdTime(true);
+  sound('pop');
+}
+
+/** Switch the phone camera between the normal rear camera and the selfie camera (and update its labels). */
+function applyCameraMode() {
+  const ov = document.getElementById('cameraOverlay');
+  if (diorama && typeof diorama.setPhoneView === 'function') {
+    try { diorama.setPhoneView(camSelfie ? 'camera-selfie' : 'camera'); } catch (e) { /* ignore */ }
+  }
+  if (!ov) return;
+  const btn = ov.querySelector('#camModeBtn');
+  if (btn) {
+    btn.innerHTML = camSelfie ? '\u{1F4F7} <span>Rear</span>' : '\u{1F933} <span>Selfie</span>';
+    btn.setAttribute('aria-pressed', camSelfie ? 'true' : 'false');
+    btn.title = camSelfie ? 'Switch to the normal rear camera' : 'Switch to the selfie camera';
+  }
+  ov.classList.toggle('is-selfie', camSelfie);
+  const hint = ov.querySelector('#camHint');
+  if (hint) hint.textContent = camSelfie
+    ? 'Selfie camera \u2014 Rin holds her phone up and its screen shows the selfie. Press the shutter!'
+    : 'Rear camera \u2014 hold the phone sideways, drag to look around, then press the shutter.';
+}
+
+/* Called every frame from syncStageOverlays: while Rin holds her phone up in first person, this puts the phone
+   app (the 390×700 phone shell) onto the glass of the 3D phone in her hand — slid, turned and scaled to sit exactly
+   over the projected glass quad — and keeps the camera controls aligned with the 3D stage. */
+function syncPhoneUI() {
+  const stage = document.getElementById('stage');
+  const sr = stage ? stage.getBoundingClientRect() : null;
+  let v = null;
+  if (diorama && typeof diorama.phoneView === 'function') { try { v = diorama.phoneView(); } catch (e) { v = null; } }
+
+  // the camera controls and the phone app sit over the 3D stage, never over the rest of the page
+  const cam = document.getElementById('cameraOverlay');
+  if (cam && sr) {
+    cam.style.setProperty('--stage-x', sr.left.toFixed(1) + 'px');
+    cam.style.setProperty('--stage-y', sr.top.toFixed(1) + 'px');
+    cam.style.setProperty('--stage-w', sr.width.toFixed(1) + 'px');
+    cam.style.setProperty('--stage-h', sr.height.toFixed(1) + 'px');
+  }
+
+  const ov = document.getElementById('phoneOverlay');
+  if (!ov) return;
+  const shell = ov.querySelector('.phone-shell');
+  const in3d = !!(v && v.kind === 'messages' && v.active);
+  ov.classList.toggle('is-3d', in3d);
+  if (!in3d) {
+    // 2D fallback (or the phone is away): the ordinary centred phone sheet
+    ov.style.clipPath = '';
+    ov.classList.remove('is-in');
+    if (shell) shell.style.transform = '';
+    return;
+  }
+  // keep the app inside the 3D stage: it must never spill over the page around the room
+  if (sr) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    ov.style.clipPath = `inset(${Math.max(0, sr.top).toFixed(1)}px ${Math.max(0, vw - sr.right).toFixed(1)}px ${Math.max(0, vh - sr.bottom).toFixed(1)}px ${Math.max(0, sr.left).toFixed(1)}px)`;
+  }
+  const q = v.screen;
+  const lifted = !!(v.firstPerson && q && q.length === 4);      // camera has reached her eyes and the glass is in view
+  ov.classList.toggle('is-in', lifted);
+  if (!shell) return;
+  if (!q || q.length !== 4) { shell.style.transform = 'translate(-9999px, -9999px)'; return; }
+  // rigid fit of the 390×700 shell onto the glass quad (TL, TR, BR, BL in viewport px): centre, turn, size
+  const tl = q[0], tr = q[1], br = q[2], bl = q[3];
+  const cx = (tl.x + tr.x + br.x + bl.x) / 4, cy = (tl.y + tr.y + br.y + bl.y) / 4;
+  const w = (Math.hypot(tr.x - tl.x, tr.y - tl.y) + Math.hypot(br.x - bl.x, br.y - bl.y)) / 2;
+  const h = (Math.hypot(bl.x - tl.x, bl.y - tl.y) + Math.hypot(br.x - tr.x, br.y - tr.y)) / 2;
+  const ang = Math.atan2(tr.y - tl.y, tr.x - tl.x);
+  shell.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) rotate(${ang.toFixed(4)}rad) scale(${(w / 390).toFixed(4)}, ${(h / 700).toFixed(4)}) translate(-50%, -50%)`;
+}
+
+
 function takePhoto() {
   const now = Date.now();
   if (chase && chase.active) return;
@@ -1749,9 +2741,12 @@ function takePhoto() {
     idle: `${CAT_NAME} surveys the ${roomLower} like a tiny landlord.`,
   };
   const title = rand([`${CAT_NAME} in the ${roomLower}`, 'A quiet 3D moment', `${CAT_NAME} at home`, 'Rin\'s favourite view']);
+  const selfie = !!(camSelfie && document.getElementById('cameraOverlay'));
   const photo = {
     id: `p${now}`, createdAt: now, room: currentRoom, day: dayNow(), minutes: Math.floor(state.totalMinutes),
-    title, caption: captions[mood.key] || captions.idle, img,
+    title: selfie ? `Rin\'s selfie in the ${roomLower}` : title,
+    caption: selfie ? `Rin lifts her phone for a first-person selfie in the ${roomLower}.` : (captions[mood.key] || captions.idle),
+    img, selfie,
   };
   state.photos.unshift(photo);
   state.photos = state.photos.slice(0, MAX_PHOTOS);
@@ -1769,6 +2764,8 @@ function takePhoto() {
   spawnFx('star', 3, { x: 88, y: 12 });
   showToast(saved ? `Snapshot saved to the album. +${bonus} coins` : `Snapshot taken, but this browser is out of save space. +${bonus} coins`, 'camera');
   showBubble(`<b>Click!</b> ${rand(LINES.photo)}`);
+  const flashEl = document.getElementById('camFlash');
+  if (flashEl) { flashEl.classList.remove('is-on'); void flashEl.offsetWidth; flashEl.classList.add('is-on'); }
   updateHUD(); renderAlbumIfOpen();
 }
 
@@ -1792,11 +2789,14 @@ function renderHelp() {
     <div class="help-card"><h3><span>👗</span>Rin's look</h3><p>Style Rin from the welcome card before moving in, or any time at her <b>wardrobe</b> in the bedroom (or the wardrobe button in the bedroom dock). Choose her skin tone, hairstyle, hair colour, top, skirt and accessory — she changes live in the 3D room and on the welcome illustration. Tap the <b>Rin</b> and <b>Mochi</b> tabs to switch between restyling her and restyling Mochi's coat, eyes, nose and outfits.</p></div>
     <div class="help-card"><h3><span>🎯</span>Toy chase</h3><p>Press the chase button in the living room. A glowing toy (feather wand, yarn ball, toy mouse or laser dot) flutters around the 3D room for 12 seconds — tap it every time it appears. Keyboard: Space or Enter. Better toys from the market make every catch count for more.</p></div>
     <div class="help-card"><h3><span>🍪</span>Treat toss &amp; bedtime stories</h3><p><b>Treat toss</b> (living room and kitchen): press the button, then click or tap a spot on the floor. The treat arcs through the room and Mochi trots off to catch it. <b>Bedtime story</b> (bedroom): Rin reads to Mochi and the story unfolds in the speech bubble — Mochi has to be in the bedroom with you first (call him or carry him in). Both earn joy, bond and a coin.</p></div>
+    <div class="help-card"><h3><span>🌳</span>Maplewood Park</h3><p>The <b>Park</b> tab in the room list steps out into a real <b>3D park</b> (drag to look around it), with Rin and Mochi together — but only in <b>daytime (09:00–18:00)</b>. The tab dims after dark and the park closes by itself at nightfall, so wind the clock forward to morning if you fancy a stroll.</p><p>There is <b>one encounter per day</b>: the very first visit is always the neighbourhood grump <b>Harry</b> (with Gravy, a dog only a mother could love). After that it is random each day from nine neighbours and their animals: <b>Danny</b> &amp; Biscuit the husky, <b>Noya</b> &amp; Zippy the cheetah, <b>Bram</b> &amp; Peggy the calico, <b>Greta</b> &amp; Bandit the raccoon, <b>Tank</b> &amp; Snappy the crocodile in a pink harness, <b>Callum</b> &amp; Sprout the retriever, <b>Winnie</b> &amp; Tornado the chihuahua, <b>Marv</b> &amp; Boo the ghost cat and <b>Priya</b> &amp; Mango the parrot. On roughly one day in twenty a pickpocket bumps into you instead and <b>steals 30 treat tokens</b>.</p><p>In the card below the park scene you can <b>say hello</b>, <b>pet</b> the animal, and <b>head home</b>. Callum, Marv and Harry are one-off characters; the rest are potential <b>friends</b>: chat with them on <b>3 different days</b> and you can <b>invite them round from Rin’s phone</b> — they come to the living room with their animal, play with Mochi for about an hour and a half, bring a keepsake the first time, and then head off. Leave the park and come back on the same day and it’s the same neighbour with your chats still there; wind the clock back a whole day and that day’s visit is waiting for you again.</p></div>
+    <div class="help-card"><h3><span>📱</span>Rin’s phone &amp; keepsakes</h3><p>Tap the <b>phone button</b> in the top bar to pull out Rin’s phone. The <b>Contacts</b> app lists the seven park friends who can visit the flat (Danny, Noya, Bram, Greta, Tank, Winnie and Priya). Once you’ve chatted with one of them in the park on <b>3 different days</b> you’re good friends, and their <b>Invite round</b> button lights up. Inviting takes Rin and Mochi to the living room, where your friend arrives with their animal for about an hour and a half. The first time each friend visits they bring Rin a housewarming keepsake — a clover jar, patchwork tote, plush crocodile, ribbon bows or a park posy — which is then displayed along the front of the living room and listed under <b>Keepsakes</b> in the phone. Danny (Kuromi) and Noya (heart chocolates) already brought their gifts, so they have none here.</p></div>
+    <div class="help-card"><h3><span>💌</span>Visitors &amp; time controls</h3><p><b>Danny</b> rings the doorbell from <b>Day 1 onwards</b> until he has been welcomed, brings a Kuromi figurine to give you and stays about an in-game hour after your chat. Your League buddy <b>Noya</b> drops by from <b>Day 2 onwards</b> until she has been welcomed — even if your clock is already well past Day 2, she will still ring on the next day you’re home (Danny knocks first if he hasn’t visited either). She has missed you, wants to play some League together soon and brings a box of <b>heart chocolates</b> you can eat from the dock, staying about two in-game hours. Once a visitor has been welcomed they never come back, and only one can ring or visit per day. Use the time buttons beside pause on the top bar — <b>back a whole day</b>, <b>hour back</b>, <b>hour forward</b> and <b>skip to next morning</b> — to move the clock; they work even while paused. Winding back to a day you already visited in the park brings back the same neighbour and the same chats; a ringing or invited visitor from the later day is forgotten, while gifts already received stay yours.</p></div>
     <div class="help-card"><h3><span>🪙</span>Treat coins &amp; the market</h3><p>Earn coins by caring for Mochi, playing, taking snapshots, collecting finished daily moments and levelling up your bond. Spend them on pantry food, toys and furniture in the Market.</p></div>
     <div class="help-card"><h3><span>🛋️</span>Furniture bonuses</h3><p>Furniture is placed in its 3D room automatically when bought. Each piece adds a small perk — slower need decay, richer naps, more joy from play, herbs on the kitchen sill or extra coins from meals. Put pieces away if you prefer a simpler room.</p></div>
     <div class="help-card"><h3><span>📸</span>Snapshots</h3><p>The camera button in the corner of the room saves a snapshot of the 3D scene to the album, along with any furniture you have placed. The album also keeps a list of memories you have unlocked.</p></div>
-    <div class="help-card"><h3><span>💾</span>Your home &amp; sharing</h3><p>Your progress is saved in this browser under the name <b>${escapeHtml(CAT_NAME)}</b>, so you can close the tab and come back. Share this page's link with a friend and they get their own little home to look after.</p><p>The <b>⏸ pause button</b> in the top bar freezes time — the clock, naps, cooldowns and Mochi's needs all stand still until you press play again (you can still cuddle, feed and play while paused). The <b>↺ restart button</b> next to it starts the whole game over; it always asks for confirmation first and lists everything that will be erased.</p><div class="settings-row"><button class="btn btn-paper" type="button" data-action="share">Copy share link</button><button class="btn btn-paper" type="button" data-action="toggle-sound">${state.settings.sound ? 'Sound: on' : 'Sound: off'}</button></div></div>
-    <div class="help-card danger"><h3><span>🧹</span>Start over</h3><p>This erases Mochi's home, the snapshots, furniture and coins saved in this browser and begins a brand-new home. You will be asked to confirm first.</p><button class="btn btn-ghost" type="button" data-action="reset-game" id="resetBtn">Restart the game…</button></div>`;
+    <div class="help-card"><h3><span>💾</span>Your home &amp; sharing</h3><p>Your progress is saved in this browser under the name <b>${escapeHtml(CAT_NAME)}</b>, so you can close the tab and come back. Share this page's link with a friend and they get their own little home to look after.</p><p>The <b>⏸ pause button</b> in the top bar freezes time — the clock, naps, cooldowns and Mochi's needs all stand still until you press play again (you can still cuddle, feed and play while paused). The <b>↺ restart button</b> next to it starts the whole game over; it always asks for confirmation first and lists everything that will be erased. The time buttons beside pause also work while time is frozen.</p><div class="settings-row"><button class="btn btn-paper" type="button" data-action="share">Copy share link</button><button class="btn btn-paper" type="button" data-action="toggle-sound">${state.settings.sound ? 'Sound: on' : 'Sound: off'}</button></div></div>
+    <div class="help-card danger"><h3><span>🧹</span>Start over</h3><p>This erases Mochi's home, the snapshots, furniture, visitors, park friendships and keepsakes saved in this browser and begins a brand-new home — Danny will ring from Day 1, Noya from Day 2, and Harry will be your first park encounter all over again. You will be asked to confirm first.</p><button class="btn btn-ghost" type="button" data-action="reset-game" id="resetBtn">Restart the game…</button></div>`;
 }
 
 /* ---------------- rendering: picker ---------------- */
@@ -1919,6 +2919,8 @@ const LOOK_GROUPS = [
   { key: 'hairColor', label: 'Hair colour' },
   { key: 'top', label: 'Top' },
   { key: 'bottom', label: 'Skirt' },
+  { key: 'shoes', label: 'Shoes' },
+  { key: 'socks', label: 'Socks' },
   { key: 'accessory', label: 'Accessory' },
 ];
 
@@ -1977,8 +2979,9 @@ function lookChipsHtml() {
       <span class="look-title">${g.label}</span>
       <div class="look-chips">${opts.map((o) => {
         const on = state.danai[g.key] === o.id;
-        const pair = g.key === 'bottom' || (g.key === 'accessory' && String(o.id).indexOf('scarf') === 0);
-        const style = o.hex ? ` style="--sw:${o.hex}${o.stripe ? `;--sw2:${o.stripe}` : ''}"` : '';
+        const sw2 = o.stripe || o.hex2 || '';
+        const pair = g.key === 'bottom' || g.key === 'shoes' || g.key === 'socks' || (g.key === 'accessory' && String(o.id).indexOf('scarf') === 0) || (g.key === 'accessory' && !!sw2);
+        const style = o.hex ? ` style="--sw:${o.hex}${sw2 ? `;--sw2:${sw2}` : ''}"` : '';
         return `<button class="look-chip${o.hex ? ' has-sw' : ''}${pair ? ' has-pair' : ''}${on ? ' is-on' : ''}" type="button" data-action="look-set" data-arg="${g.key}:${o.id}" data-look-group="${g.key}" data-look-id="${o.id}" aria-pressed="${on ? 'true' : 'false'}"${style}><span class="look-sw" aria-hidden="true"></span><span>${escapeHtml(o.name)}</span></button>`;
       }).join('')}</div>
     </div>`;
@@ -2192,6 +3195,7 @@ function openMusic() {
 function existingClose(id) {
   const old = document.getElementById(id);
   if (!old) return false;
+  voiceHush();                                   // a replaced dialogue (e.g. the next chat line) starts with a clean voice
   old.remove();
   overlayStack = overlayStack.filter((o) => o !== old);
   return true;
@@ -2968,6 +3972,19 @@ function setPaused(on, announce = true) {
   if (announce) showToast(next ? 'Time paused — Mochi will wait right here for you.' : 'Time flows again — back to the cozy day.', next ? 'moon' : 'sun');
 }
 
+/* While the phone or the camera is open the world holds still: the clock freezes (so Mochi's needs and
+   naps wait) and the 3D scene keeps Rin and Mochi where they are. If the player had already paused time
+   by hand, putting the phone away leaves it paused. */
+let phoneHoldPaused = false;
+function holdTime(on) {
+  if (on) {
+    if (!state.paused) { phoneHoldPaused = true; setPaused(true, false); }
+  } else if (phoneHoldPaused) {
+    phoneHoldPaused = false;
+    setPaused(false, false);
+  }
+}
+
 /* ---------------- need reminders ---------------- */
 
 /* Calm reminders (one toast per need per dip): fires when a need drops into 'critical', and re-arms
@@ -3009,7 +4026,7 @@ function openResetConfirm() {
     ['heart', 'Treat coins & bond', 'Every coin earned and every bond level reached'],
     ['album', 'Snapshots & memories', 'All saved photos and unlocked memories'],
     ['wardrobe', 'Rin’s outfit', 'Her hair, clothes, accessories and saved look'],
-    ['sparkle', 'Danny & the Kuromi figurine', 'The visitor, his gift and wherever Kuromi is standing'],
+    ['sparkle', 'Danny, Noya & gifts', 'Both visitors, the Kuromi figurine and any heart chocolates left'],
     ['sun', 'Daily moments', 'Today’s moments, quest progress and counters'],
     ['settings', 'Settings', 'Sound, volume levels and the chosen record'],
   ];
@@ -3039,9 +4056,12 @@ function resetGame() {
   if (chase) endPlayRound({ silent: true });
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
   tossMode = false;
-  placingKuromi = false; clearTimeout(visitorRingTimer); visitorRingTimer = 0;
-  visitorNudges = 0; visitorNudgeAt = 0;
-  if (diorama) { try { diorama.visitorLeave(); diorama.clearFigurine(); } catch (e) { /* ignore */ } }
+  placingKuromi = false; clearTimeout(visitorRingTimer); visitorRingTimer = 0; clearTimeout(applyTimeJump._ring); applyTimeJump._ring = 0;
+  visitorNudges = 0; visitorNudgeAt = 0; bookingVisitorKey = null; visitorChatIdx = 0;
+  currentRoom = 'living';
+  if (diorama) { try { diorama.parkClearEncounter(); diorama.setParkGifts([]); diorama.visitorHide(); diorama.clearFigurine(); } catch (e) { /* ignore */ } }
+  { const pc = document.getElementById('parkCard'); if (pc) pc.remove(); const stg = $('#stage'); if (stg) stg.classList.remove('park-open'); }
+  parkCardSig = '';
   const oldFig = document.getElementById('kuromiFig'); if (oldFig) oldFig.remove();
   state = freshState(); state.totalMinutes = 510; state.paused = false; state.pausedAt = 0;
   currentRoom = 'living';
@@ -3103,14 +4123,40 @@ function handleAction(action, arg, el) {
     case 'pause-time': setPaused(!state.paused); break;
     case 'open-reset': case 'reset-game': openResetConfirm(); break;
     case 'confirm-reset': resetGame(); break;
-    case 'take-photo': takePhoto(); break;
+    case 'take-photo': {
+      // the camera button toggles: a second click puts the camera (and the phone) away and lets time run again
+      const ov = document.getElementById('cameraOverlay');
+      if (ov && !ov.hidden) closeOverlay(ov); else openCamera();
+      break;
+    }
+    case 'cam-mode': camSelfie = !camSelfie; applyCameraMode(); sound('pop'); break;
+    case 'cam-shutter': takePhoto(); break;
     case 'pet-cat': case 'pet': petCat(1); break;
     case 'cuddle': petCat(2.2); break;
     case 'talk-danai': talkToDanai(); break;
-    case 'visitor-invite': inviteVisitor(); break;
-    case 'visitor-decline': declineVisitor(); break;
-    case 'visitor-reply': visitorReply(); break;
-    case 'visitor-talk': openVisitorChat(); break;
+    case 'visitor-invite': inviteVisitor(arg); break;
+    case 'visitor-decline': declineVisitor(arg); break;
+    case 'visitor-reply': visitorReply(arg); break;
+    case 'visitor-talk': openVisitorChat(arg || null); break;
+    case 'time-back': timeBack(); break;
+    case 'time-forward': timeForward(); break;
+    case 'skip-day': skipDay(); break;
+    case 'time-back-day': timeBackDay(); break;
+    case 'open-phone': {
+      // the phone button toggles: a second click puts the phone away and lets time run again
+      const ov = document.getElementById('phoneOverlay');
+      if (ov && !ov.hidden) { closeOverlay(ov); break; }
+      openPhone(arg || 'contacts');
+      break;
+    }
+    case 'phone-tab': phoneTab = arg === 'keepsakes' ? 'keepsakes' : 'contacts'; renderPhone(); sound('pop'); break;
+    case 'phone-invite': phoneInvite(arg); break;
+    case 'eat-chocolate': eatChocolate(); break;
+    case 'open-park': enterPark(); break;
+    case 'park-leave': parkHeadHome(); break;
+    case 'park-chat': parkChat(); break;
+    case 'park-pet': parkPetThem(); break;
+    case 'park-invite': parkInvite(); break;
     case 'move-kuromi': if (state.kuromi) startKuromiPlacement(false); break;
     case 'window': windowWatch(); break;
     case 'feed': openFeedPicker(); break;
@@ -3144,7 +4190,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('click', (e) => {
   if (e.target.classList && e.target.classList.contains('overlay')) {
-    if (e.target.id === 'welcomeOverlay') return;
+    if (e.target.id === 'welcomeOverlay' || e.target.id === 'cameraOverlay') return;
     closeOverlay(e.target);
   }
 });
@@ -3385,11 +4431,19 @@ function autoFollowDanai(id) {
 function switchRoom(id, after) {
   if (!ROOMS[id] || id === currentRoom) return;
   if (chase) endPlayRound({ silent: true });
+  { const co = document.getElementById('cameraOverlay'); if (co) closeOverlay(co); }
   closeMiniGame();
   cancelTreatToss(true);
   clearTimeout(autoFollowTimer); autoFollowTimer = 0;       // the player's choice wins over a follow swap in flight
+  const fromPark = currentRoom === 'park';
+  if (fromPark) {
+    // stepping straight from the park into a room: no park door to walk through, and the encounter packs up
+    if (diorama) { try { diorama.parkClearEncounter(); } catch (e) { /* ignore */ } }
+    clearTimeout(visitorRingTimer); visitorRingTimer = 0;
+  }
   currentRoom = id;
   state.room = id;
+  updateParkTab();
   // a carried Mochi comes along in Rin's arms; otherwise he stays in the room you left him in
   if (state.carrying) state.catRoom = id;
   document.querySelectorAll('.room-tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.arg === id ? 'true' : 'false'));
@@ -3403,7 +4457,7 @@ function switchRoom(id, after) {
   const bub = $('#bubble'); if (bub) bub.classList.remove('show');
   clearTimeout(roomWalkTimer); roomWalkTimer = 0;
   clearTimeout(roomWalkGuard); roomWalkGuard = 0;
-  const canWalk = !!diorama;
+  const canWalk = !!diorama && !fromPark;
 
   const swap = () => {
     clearTimeout(roomWalkGuard); roomWalkGuard = 0;
@@ -3419,6 +4473,8 @@ function switchRoom(id, after) {
       if (stage) stage.classList.remove('is-switching');
       sound('pop');
       updateHUD();
+      if (id === 'living' && parkGuestHere()) parkShowGuest();
+      if (fromPark) planVisitorRing(2400);
       if (state.catRoom !== id && !state.carrying) {
         const where = (ROOMS[state.catRoom] || ROOMS.living).name.toLowerCase();
         showBubble(`${escapeHtml(CAT_NAME)} is still in the ${escapeHtml(where)} — he stays where you leave him. Tap <b>Call Mochi</b> and he'll come through the cat flap, or go back and pick him up.`, 3600);
@@ -3452,13 +4508,24 @@ function tick() {
     if (!state.paused) {
       const mins = dt / 60000;
       state.totalMinutes += (dt / 96000) * 60;
-      // Danny stays for about an in-game hour after the gift, then says goodbye and heads home
-      if (state.visitor.status === 'gifted' && !state.visitor.left && state.totalMinutes >= (state.visitor.leaveAt || 0)) dismissVisitor();
-      // gentle reminders while he is still waiting for a chat (at most two, seven seconds apart-ish)
-      if (visitorWaiting() && visitorNudges < 2 && visitorNudgeAt && now >= visitorNudgeAt) {
+      // A visitor's stay is up (Danny ~1 in-game hour, Noya ~2): they say goodbye and head home
+      for (const vkey of VISITOR_KEYS) {
+        const vv = visitorState(vkey);
+        if ((vv.status === 'gifted' || vv.status === 'invited') && !vv.left && vv.leaveAt > 0 && state.totalMinutes >= vv.leaveAt) {
+          if (vv.status === 'invited') {
+            vv.status = 'none'; vv.day = 0; vv.rangAgain = false; vv.leaveAt = 0;
+            if (diorama) { try { diorama.visitorHide(vkey); } catch (e) { /* ignore */ } }
+            lastHotspotSig = ''; renderHotspots(); renderDock();
+            showToast(`${VISITOR_DEFS[vkey].name} couldn’t stay any longer and headed home.`, 'heart');
+          } else dismissVisitor({}, vkey);
+        }
+      }
+      // gentle reminders while a visitor is still waiting for a chat (at most two, about a minute apart)
+      const nudgeKey = activeVisitorKey(); const nudgeDef = nudgeKey ? VISITOR_DEFS[nudgeKey] : null;
+      if (nudgeDef && visitorWaiting(nudgeKey) && visitorNudges < 2 && visitorNudgeAt && now >= visitorNudgeAt) {
         visitorNudges++;
         visitorNudgeAt = now + 55000;
-        showToast(currentRoom === 'living' ? 'Danny is waiting with a gift — tap the pulsing “Talk to Danny” heart to say hi.' : 'Danny is waiting in the living room with a gift — head over and tap him to say hi.', 'heart');
+        showToast(currentRoom === 'living' ? nudgeDef.nudgeHere : nudgeDef.nudgeAway, 'heart');
       }
       if (isNapping()) {
         state.needs.energy = clamp(state.needs.energy + (dt / 1000) * 2.55 * (1 + fxTotals().napBonus));
@@ -3473,17 +4540,22 @@ function tick() {
         state.bowls.water = clamp(state.bowls.water - mins * DECAY.water * mult * BOWL_DRAIN.water, 0, 1);
       }
     }
+    // The park keeps up with the clock: refresh its header, and close it when the sun goes down.
+    // The park is daytime-only: when the sun goes down, Rin and Mochi head home. Park guests also head home when their stay is up.
+    if (currentRoom === 'park' && !parkOpenAt(hourNow())) {
+      leavePark(true);
+      showToast('The sun has gone down \u2014 Maplewood Park is closing for the night. Time to head home!', 'moon');
+      sound('pop');
+    }
+    parkReconcile();
     // Mochi no longer wanders between rooms on his own: he stays in whichever room you left him in
     // (saved in state.catRoom) until you call him with Call Mochi, carry him through the door, or go and
     // pick him up there. Inside his room he still potters about, grooms and naps by himself.
     if (state.actionMood && state.actionMood.until <= now) { state.actionMood = null; renderDockIfIdle(); }
     if (dayNow() !== lastDaySeen) {
       lastDaySeen = dayNow();
-      if (state.visitor.status === 'ringing' || state.visitor.status === 'declined') {
-        const ov = document.getElementById('visitorOverlay'); if (ov) closeOverlay(ov);
-        state.visitor.status = 'none'; state.visitor.rangAgain = false;
-        planVisitorRing(9000);
-      }
+      reconcileVisitors();
+      planVisitorRing(9000);
       ensureDaily(); renderCarePanel();
       showToast(`A new day in the flat — Day ${dayNow()}. Fresh daily moments are ready!`, 'sun');
     }
@@ -3507,10 +4579,38 @@ function startFromWelcome() {
   setupChrome(); renderCarePanel(); renderStage(); updateHUD();
   applyLookEverywhere(true);
   saveState();
-  planVisitorRing(state.visitor.status === 'declined' ? 45000 : 6500);
+  planVisitorRing(6500);
   setTimeout(() => {
     showBubble(`<b>Welcome home!</b> Rin here. This is Mochi — a fluffy grey kitty with bright green eyes and very strong dinner opinions. Try the rooms on the left; the kitchen is just a click away, and you can click Mochi for a fuss anytime. Watch me potter about — I game at my PC, water the blossom tree, sweep and cook, and Mochi supervises.`, 7600);
   }, 500);
+}
+
+/* Preview / demo hook: `?shower=1` (or `?demo=shower`) skips the welcome screen, drops Rin into the
+   bathroom and replays her shower every few seconds so the animation can be watched on demand.
+   It never changes the normal boot path, and the loop stops as soon as you leave the bathroom. */
+let showerDemoTimer = 0;
+function startShowerDemo() {
+  clearTimeout(showerDemoTimer); showerDemoTimer = 0;
+  if (!state.onboarded) { try { startFromWelcome(); } catch (e) { /* ignore */ } }
+  state.paused = false;
+  if (!diorama) {
+    // The 2D fallback room has no 3D shower to show — say so plainly instead of failing silently.
+    if (currentRoom !== 'bathroom') switchRoom('bathroom');
+    setTimeout(() => showBubble('<b>Shower demo.</b> The 3D view couldn\u2019t start in this browser, so Rin\u2019s shower animation can\u2019t play here. Open this same link in a browser with WebGL to watch it.', 7000), 700);
+    return;
+  }
+  let first = true;
+  const cycle = () => {
+    clearTimeout(showerDemoTimer); showerDemoTimer = 0;
+    if (currentRoom !== 'bathroom') return;                 // the player wandered off: stop replaying
+    if (!overlayStack.length) {
+      try { diorama.danaiDo('shower'); } catch (e) { /* ignore */ }
+      if (first) { first = false; showBubble('<b>Shower demo.</b> Rin is taking a quick shower \u2014 this replays every few seconds. Leave the bathroom to stop.', 3600); }
+    }
+    showerDemoTimer = setTimeout(cycle, 7600);
+  };
+  const go = () => setTimeout(cycle, 600);
+  if (currentRoom !== 'bathroom') switchRoom('bathroom', go); else go();
 }
 
 function boot() {
@@ -3546,15 +4646,36 @@ function boot() {
   const stg = $('#stage'); if (stg) stg.addEventListener('click', onStageClickForFigurine);
 
   if (state.onboarded) {
-    if (state.visitor.status === 'ringing') state.visitor.status = 'none';
-    if (visitorPresent() && diorama) { try { diorama.visitorCome(); } catch (e) { /* ignore */ } }
+    // A doorbell that was mid-ring when the page closed is simply forgotten; the visitor will knock again.
+    for (const vkey of VISITOR_KEYS) {
+      const vv = visitorState(vkey);
+      if (vv.status === 'ringing') { vv.status = 'none'; vv.day = 0; }
+      // A saved "invited" record from another day can never be welcomed: clear it (reconcile below handles stays).
+      if (vv.status === 'invited' && vv.day !== dayNow()) { vv.status = 'none'; vv.day = 0; vv.left = false; vv.leaveAt = 0; }
+    }
+    reconcileVisitors();
+    for (const vkey of VISITOR_KEYS) {
+      if (visitorPresent(vkey) && diorama) { try { diorama.visitorCome(vkey); } catch (e) { /* ignore */ } }
+    }
     if (visitorWaiting()) { visitorNudges = 0; visitorNudgeAt = Date.now() + 7000; }
-    if (state.visitor.status === 'none' || (state.visitor.status === 'declined' && !state.visitor.rangAgain)) planVisitorRing(state.visitor.status === 'declined' ? 20000 : 10000);
+    parkReconcile();
+    if (parkGuestHere()) {
+      const gk = parkGuestKey(state); const gd = PARK_NEIGHBOURS[gk];
+      if (currentRoom === 'living') parkShowGuest();
+      showToast(`${gd.name} and ${gd.pet.name} are still visiting \u2014 they\u2019ll head home soon!`, 'heart');
+    }
+    // Danny on/after Day 1, Noya on/after Day 2: whoever has never been welcomed and isn't out today can knock.
+    if (!activeVisitorKey()) planVisitorRing(10000);
     setTimeout(() => {
       if (state.returnedAfterAway) showBubble(rand(LINES.welcomeBack), 4800);
       else showBubble(`${phaseInfo().greeting}! ${rand(LINES.welcomeBack)}`, 4200);
     }, 700);
   }
+  // ?shower=1 or ?demo=shower: force Rin's shower so it can be watched without waiting for it to come up
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('shower') === '1' || (q.get('demo') || '').toLowerCase() === 'shower') startShowerDemo();
+  } catch (e) { /* ignore */ }
   window.addEventListener('beforeunload', saveState);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) saveState();
