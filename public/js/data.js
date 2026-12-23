@@ -67,9 +67,21 @@ export const ROOMS = {
       'If you chat with someone on a few different days you become friends — then you can invite them home!',
     ],
   },
+  music: {
+    id: 'music',
+    name: 'Rin and Friends Concert',
+    short: 'Rin & Friends',
+    tagline: 'Rin and friends live in concert: a Kuromi guitar, a full drum kit, dancing and party lights under a night sky',
+    blurb: 'Behind the pink door is a room that isn\u2019t on any floor plan: deep plum walls, Kuromi and My Melody bunting, a black Strat with Kuromi stickers on its stand, a whole drum kit in Kuromi and My Melody colours, amps, a disco ball \u2014 and a big pink START button. Press it and Rin plays guitar, Danny drums, Noya dances out front and the animals bop along on the side.',
+    danai: [
+      'I found this room by accident. Danny took one look at the drum kit and hasn\u2019t left.',
+      'The black guitar with the Kuromi stickers is my favourite thing in the flat. Don\u2019t tell the sofa.',
+      'When the lights start spinning, Noya dances, the animals bop on the side, and Mochi judges everyone\u2019s timing.',
+    ],
+  },
 };
 
-export const ROOM_ORDER = ['living', 'kitchen', 'bedroom', 'bathroom'];
+export const ROOM_ORDER = ['living', 'kitchen', 'bedroom', 'bathroom', 'music'];
 
 /* ---------- Needs ---------- */
 

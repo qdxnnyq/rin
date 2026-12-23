@@ -5,6 +5,7 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { DANAI_DEFAULT_LOOK, danaiLookValue, CAT_FUR, CAT_EYES, CAT_NOSE, CAT_DEFAULT_LOOK, catLookValue } from './data.js';
+import { BAND_SONG, analyzeBand, bandAt } from './bandbeat.js';
 
 const HALF = 4.8;          // half room size (ok)
 const WALL_H = 4.2;
@@ -4425,6 +4426,440 @@ function buildBedroom(state, owned) {
   return { group: g, anchors, lights: { lamp }, dynamics: { shell, bed, duvet, fairy, cloudBed, nook, moonLamp, gaming: gamingDyn } };
 }
 
+/* =========================================================
+   Secret Room — the hidden band room (Kuromi / My Melody / Hello Kitty music style).
+   Deep plum walls, neon "SECRET ROOM" sign, character posters and bunting, a Kuromi-style black
+   electric guitar on its stand (cable into the amp), a whole drum kit in Kuromi / My Melody colours
+   on a little riser, amps, a mirror ball and three coloured party lights that pulse with the song.
+   ========================================================= */
+
+/* The Kuromi-style black electric guitar: offset double-cutaway body, black pickguard, three
+   single-coil pickups, white knobs, maple neck with 21 frets, six chrome tuners, Kuromi stickers.
+   Built upright: body centre at y = 0, neck along +y, front face towards +z. */
+function buildKuromiStrat() {
+  const g = new THREE.Group();
+  const gloss = std(0x0e0d13, { roughness: 0.2, metalness: 0.32 });
+  const guard = std(0x16151b, { roughness: 0.48, metalness: 0.1 });
+  const chrome = std(0xd8dce6, { roughness: 0.22, metalness: 0.9 });
+  const maple = std(0x35261e, { roughness: 0.52 });
+  const ebony = std(0x17121a, { roughness: 0.42 });
+  const pearl = std(0xfff8ee, { roughness: 0.3 });
+  const dark = std(0x0a090c, { roughness: 0.4 });
+  // body silhouette
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.085, 0.25);
+  sh.bezierCurveTo(-0.075, 0.33, -0.125, 0.36, -0.16, 0.31);
+  sh.bezierCurveTo(-0.18, 0.27, -0.165, 0.22, -0.12, 0.2);
+  sh.bezierCurveTo(-0.105, 0.12, -0.175, 0.08, -0.18, -0.02);
+  sh.bezierCurveTo(-0.19, -0.16, -0.11, -0.27, 0.02, -0.27);
+  sh.bezierCurveTo(0.15, -0.27, 0.2, -0.14, 0.175, 0.0);
+  sh.bezierCurveTo(0.155, 0.1, 0.1, 0.13, 0.1, 0.2);
+  sh.bezierCurveTo(0.16, 0.23, 0.18, 0.32, 0.12, 0.36);
+  sh.bezierCurveTo(0.085, 0.38, 0.08, 0.33, 0.08, 0.25);
+  sh.lineTo(-0.085, 0.25);
+  const bodyGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 10 });
+  const body = new THREE.Mesh(bodyGeo, gloss);
+  body.position.z = -0.03; body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  // black pickguard (two overlapping rounded lobes like a Strat guard)
+  const pgGeo = new THREE.ExtrudeGeometry((() => { const p = new THREE.Shape(); p.absellipse(0, 0.0, 0.128, 0.19, 0, Math.PI * 2, false, 0); return p; })(), { depth: 0.007, bevelEnabled: false, curveSegments: 18 });
+  const pg = new THREE.Mesh(pgGeo, guard); pg.position.set(0.0, 0.0, 0.031); g.add(pg);
+  const pg2Geo = new THREE.ExtrudeGeometry((() => { const p = new THREE.Shape(); p.absellipse(0, 0.0, 0.085, 0.085, 0, Math.PI * 2, false, 0); return p; })(), { depth: 0.007, bevelEnabled: false, curveSegments: 14 });
+  const pg2 = new THREE.Mesh(pg2Geo, guard); pg2.position.set(-0.01, 0.215, 0.031); g.add(pg2);
+  // pickups: cream covers with pole pieces
+  for (const py of [0.115, 0.025, -0.07]) {
+    g.add(box(0.115, 0.034, 0.014, pearl, 0, py, 0.041));
+    for (let i = 0; i < 6; i++) g.add(ball(0.0055, chrome, -0.04 + i * 0.016, py, 0.049, 6));
+  }
+  // bridge + saddles + tremolo arm
+  g.add(box(0.105, 0.046, 0.016, chrome, 0, -0.13, 0.043));
+  for (let i = 0; i < 6; i++) g.add(box(0.012, 0.03, 0.014, chrome, -0.038 + i * 0.0152, -0.13, 0.052));
+  { const arm = cyl(0.006, 0.006, 0.17, chrome, 0.07, -0.08, 0.07, 8); arm.rotation.z = -0.85; arm.rotation.x = 0.5; g.add(arm); g.add(ball(0.012, pearl, 0.132, -0.02, 0.115, 8)); }
+  // three white knobs + selector switch
+  for (const [kx, ky] of [[0.085, -0.12], [0.09, -0.175], [0.045, -0.21]]) {
+    const k = cyl(0.026, 0.03, 0.03, pearl, kx, ky, 0.05, 14); k.rotation.x = Math.PI / 2; g.add(k);
+  }
+  { const sw = box(0.014, 0.03, 0.02, pearl, 0.062, 0.0, 0.05); sw.rotation.z = 0.35; g.add(sw); }
+  // neck + fretboard + frets + inlays
+  g.add(box(0.07, 0.63, 0.03, maple, 0, 0.555, 0.022));
+  g.add(box(0.067, 0.62, 0.008, ebony, 0, 0.555, 0.04));
+  for (let k = 1; k <= 21; k++) {
+    const fy = 0.248 + 0.61 * (1 - Math.pow(2, -k / 12));
+    g.add(box(0.067, 0.0055, 0.004, chrome, 0, fy, 0.045));
+  }
+  for (const k of [3, 5, 7, 9, 15, 17, 19, 21]) { const fy = 0.248 + 0.61 * (1 - Math.pow(2, -k / 12)) - 0.01; g.add(ball(0.007, pearl, 0, fy, 0.046, 8)); }
+  g.add(ball(0.007, pearl, -0.018, 0.4, 0.046, 8)); g.add(ball(0.007, pearl, 0.018, 0.4, 0.046, 8));
+  g.add(box(0.073, 0.012, 0.02, pearl, 0, 0.866, 0.038));     // nut
+  // headstock + six tuners (three a side)
+  g.add(box(0.088, 0.19, 0.028, gloss, 0, 0.968, 0.034));
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const ty = 0.905 + i * 0.045;
+    const peg = cyl(0.011, 0.011, 0.04, chrome, s * 0.062, ty, 0.034, 10); peg.rotation.z = Math.PI / 2; g.add(peg);
+    g.add(box(0.024, 0.036, 0.014, chrome, s * 0.09, ty, 0.034));
+  }
+  // six strings from bridge to nut
+  for (let i = 0; i < 6; i++) g.add(box(0.0045, 0.99, 0.006, chrome, -0.038 + i * 0.0152, 0.365, 0.053));
+  // stickers: Kuromi on the guard, "KUROMI" lettering, a pink heart and a little bow
+  const sticker = (key, w, h, x, y, z, draw) => {
+    const tex = canvasTex(key, 128, 128, draw);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(x, y, z); g.add(m);
+  };
+  const kuromiSticker = (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    // jester hood: two ears + round hood
+    c.fillStyle = '#221a2c'; c.strokeStyle = '#ff9ccb'; c.lineWidth = 6; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(34, 60); c.lineTo(10, 14); c.lineTo(54, 36); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(94, 60); c.lineTo(118, 14); c.lineTo(74, 36); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(64, 70, 44, 38, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    // white face
+    c.fillStyle = '#fff7fb'; c.beginPath(); c.ellipse(64, 78, 31, 25, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1c1624'; c.beginPath(); c.ellipse(52, 76, 4.5, 6, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(76, 76, 4.5, 6, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#1c1624'; c.lineWidth = 3.5; c.lineCap = 'round'; c.beginPath(); c.arc(64, 86, 9, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    // pink skull on the hood
+    c.fillStyle = '#ff7fb8'; c.beginPath(); c.ellipse(64, 46, 11, 10, 0, 0, Math.PI * 2); c.fill(); c.fillRect(57, 50, 14, 8);
+    c.fillStyle = '#221a2c'; c.beginPath(); c.ellipse(59, 46, 2.6, 3, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(69, 46, 2.6, 3, 0, 0, Math.PI * 2); c.fill();
+  };
+  sticker('strat-st-kuromi', 0.15, 0.15, -0.035, 0.015, 0.042, kuromiSticker);
+  sticker('strat-st-text', 0.17, 0.045, -0.02, 0.235, 0.042, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = 'italic 900 46px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = '#221a2c'; c.strokeText('KUROMI', w / 2, h / 2 + 3); c.fillStyle = '#ff7fb8'; c.fillText('KUROMI', w / 2, h / 2 + 2); });
+  sticker('strat-st-heart', 0.07, 0.07, 0.1, 0.0, 0.042, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ff7fb8'; c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.moveTo(64, 108); c.bezierCurveTo(8, 70, 20, 18, 64, 46); c.bezierCurveTo(108, 18, 120, 70, 64, 108); c.closePath(); c.fill(); c.stroke(); });
+  sticker('strat-st-bow', 0.09, 0.06, -0.085, -0.17, 0.042, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#ff9ccb'; c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.moveTo(64, 64); c.lineTo(16, 30); c.lineTo(16, 98); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(64, 64); c.lineTo(112, 30); c.lineTo(112, 98); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 11, 0, Math.PI * 2); c.fill(); });
+  return g;
+}
+
+/* A simple guitar A-frame stand (base at y = 0); the guitar leans in it. */
+function buildGuitarStand() {
+  const g = new THREE.Group();
+  const metal = std(0x23202c, { roughness: 0.4, metalness: 0.6 });
+  const pad = std(0xff8fbd, { roughness: 0.9 });
+  for (const s of [-1, 1]) {
+    const leg = box(0.03, 0.03, 0.46, metal, 0, 0.02, 0.02 * s); leg.rotation.x = s * 0.42; leg.position.set(s * 0.13, 0.04, s * 0.1); g.add(leg);
+    const post = box(0.024, 0.66, 0.024, metal, s * 0.14, 0.36, -0.13); post.rotation.x = -0.2; g.add(post);
+  }
+  g.add(box(0.34, 0.05, 0.035, pad, 0, 0.7, -0.01));           // neck cradle
+  g.add(box(0.3, 0.03, 0.05, pad, 0, 0.06, 0.05));             // body rest
+  return g;
+}
+
+/* A guitar/bass amp (combo): black tolex, woven grille, control strip with knobs, a little logo. */
+function makeAmp(w = 0.74, h = 0.95, d = 0.38) {
+  const g = new THREE.Group();
+  const tolex = std(0x16141c, { roughness: 0.82 });
+  const trim = std(0xe9c95a, { roughness: 0.35, metalness: 0.5 });
+  const grille = std(0xffffff, { roughness: 0.95, map: clothTex(`amp-grille-${Math.round(w * 100)}-${Math.round(h * 100)}`, '#2b2634', 'rgba(160,140,190,.35)', 'linen', 6, 8) });
+  const body = box(w, h, d, tolex, 0, h / 2 + 0.04, 0); g.add(body);
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) g.add(box(0.05, 0.07, 0.05, std(0x2a2733, { roughness: 0.5, metalness: 0.4 }), sx * (w / 2 - 0.02), 0.075, sz * (d / 2 - 0.02)));
+  const gr = box(w - 0.09, h - 0.24, 0.02, grille, 0, h / 2 - 0.07, d / 2 + 0.004); g.add(gr);
+  g.add(box(w - 0.07, 0.014, 0.03, trim, 0, h - 0.085, d / 2 + 0.006));
+  const panel = box(w - 0.09, 0.07, 0.02, std(0xcfc6b4, { roughness: 0.4, metalness: 0.3 }), 0, h - 0.03, d / 2 + 0.012); g.add(panel);
+  for (let i = 0; i < 5; i++) { const k = cyl(0.018, 0.02, 0.026, std(0x18161c, { roughness: 0.4 }), -w / 2 + 0.14 + i * (w - 0.3) / 4, h - 0.03, d / 2 + 0.03, 10); k.rotation.x = Math.PI / 2; g.add(k); }
+  g.add(box(0.11, 0.03, 0.012, trim, -w / 2 + 0.11, h * 0.2, d / 2 + 0.02));   // logo plate
+  return g;
+}
+
+/* One poster: canvas-painted Kuromi / My Melody / Hello Kitty art in a thin frame, facing +z. */
+function makePoster(kind, w = 0.62, h = 0.82) {
+  const tex = canvasTex(`poster-${kind}`, 192, 256, (c, W, H) => {
+    c.fillStyle = kind === 'kuromi' ? '#241a33' : kind === 'melody' ? '#ffd9ea' : '#ffe9f2'; c.fillRect(0, 0, W, H);
+    c.fillStyle = kind === 'kuromi' ? 'rgba(255,143,189,.18)' : 'rgba(255,111,165,.16)';
+    for (let i = 0; i < 16; i++) { c.beginPath(); c.arc((i * 53) % W, (i * 97) % H, 5 + (i % 3) * 2, 0, Math.PI * 2); c.fill(); }
+    if (kind === 'kuromi') {
+      c.fillStyle = '#16121f'; c.strokeStyle = '#ff9ccb'; c.lineWidth = 5; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(58, 104); c.lineTo(22, 38); c.lineTo(84, 66); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(134, 104); c.lineTo(170, 38); c.lineTo(108, 66); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(96, 118, 62, 52, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#fff7fb'; c.beginPath(); c.ellipse(96, 128, 44, 34, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1b1624'; c.beginPath(); c.ellipse(79, 126, 7, 9, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(113, 126, 7, 9, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#1b1624'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(96, 140, 12, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke();
+      c.fillStyle = '#ff7fb8'; c.beginPath(); c.ellipse(96, 84, 14, 13, 0, 0, Math.PI * 2); c.fill(); c.fillRect(87, 90, 18, 10);
+      c.fillStyle = '#1b1624'; c.beginPath(); c.arc(92, 84, 3.4, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(100, 84, 3.4, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ff9ccb'; c.font = '900 34px sans-serif'; c.textAlign = 'center'; c.fillText('KUROMI', 96, 224);
+    } else if (kind === 'melody') {
+      c.fillStyle = '#ff8fbd'; c.strokeStyle = '#fff'; c.lineWidth = 5;
+      c.beginPath(); c.ellipse(96, 112, 62, 58, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(40, 70, 20, 40, -0.5, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(152, 70, 20, 40, 0.5, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#fff7fb'; c.beginPath(); c.ellipse(96, 126, 44, 38, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffd0e2'; c.beginPath(); c.ellipse(96, 162, 26, 14, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1b1624'; c.beginPath(); c.ellipse(78, 122, 7, 9, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(114, 122, 7, 9, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffd34d'; c.beginPath(); c.ellipse(96, 134, 8, 6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0518f'; c.font = '900 30px sans-serif'; c.textAlign = 'center'; c.fillText('MY MELODY', 96, 224);
+    } else {
+      c.fillStyle = '#fff'; c.strokeStyle = '#1b1624'; c.lineWidth = 5;
+      c.beginPath(); c.ellipse(96, 122, 62, 52, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#ffd34d'; c.beginPath(); c.ellipse(96, 130, 12, 9, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1b1624'; c.beginPath(); c.ellipse(70, 120, 7, 10, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(122, 120, 7, 10, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#1b1624'; c.lineWidth = 4; for (const s of [-1, 1]) for (const d of [-1, 1]) { c.beginPath(); c.moveTo(96 + s * 54, 120); c.lineTo(96 + s * 92, 120 + d * 26); c.stroke(); }
+      c.fillStyle = '#ff3d6e'; c.strokeStyle = '#fff'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(132, 80); c.lineTo(162, 62); c.lineTo(162, 98); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(132, 80); c.lineTo(104, 62); c.lineTo(104, 98); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(132, 80, 10, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ff3d6e'; c.font = '900 26px sans-serif'; c.textAlign = 'center'; c.fillText('HELLO KITTY', 96, 224);
+    }
+  });
+  const g = new THREE.Group();
+  const frame = std(0x1a1622, { roughness: 0.5, metalness: 0.2 });
+  g.add(box(w + 0.05, h + 0.05, 0.025, frame, 0, 0, -0.012));
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12 }));
+  art.position.z = 0.003; g.add(art);
+  return g;
+}
+
+/* The whole drum kit in Kuromi / My Melody colours. Origin is on the floor under the kick drum;
+   the drummer sits on the throne at (0, 0, -0.62) looking towards +z (over the kit to the room). */
+function buildDrumKit() {
+  const g = new THREE.Group();
+  const shellBlack = std(0x17141f, { roughness: 0.3, metalness: 0.25 });
+  const shellPink = std(0xff8fbd, { roughness: 0.35, metalness: 0.1 });
+  const shellWhite = std(0xfff6fa, { roughness: 0.4 });
+  const chrome = std(0xd8dce6, { roughness: 0.2, metalness: 0.9 });
+  const brass = std(0xe9c15a, { roughness: 0.26, metalness: 0.88 });
+  const headCream = std(0xfff2e2, { roughness: 0.7 });
+  const headPink = std(0xffb3d1, { roughness: 0.65 });
+  const padBlack = std(0x201a2a, { roughness: 0.8 });
+  const dark = std(0x0c0a10, { roughness: 0.6 });
+
+  // horizontal drum: shell axis along z, front head facing +z at z + h/2
+  const lyingDrum = (r, h, shellMat, headMat, x, y, z, tilt = 0) => {
+    const d = new THREE.Group();
+    const s = cyl(r, r, h, shellMat, 0, 0, 0, 28); s.rotation.x = Math.PI / 2; d.add(s);
+    for (const e of [-1, 1]) { const hoop = cyl(r + 0.012, r + 0.012, 0.03, chrome, 0, 0, e * (h / 2 - 0.012), 28); hoop.rotation.x = Math.PI / 2; d.add(hoop); }
+    const head = new THREE.Mesh(new THREE.CircleGeometry(r - 0.012, 28), headMat); head.position.z = h / 2 + 0.006; d.add(head);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const lug = box(0.022, 0.04, 0.022, chrome, Math.cos(a) * (r + 0.012), Math.sin(a) * (r + 0.012), h / 2 - 0.03); lug.rotation.z = a; d.add(lug); }
+    d.position.set(x, y, z); d.rotation.x = tilt;
+    return { group: d, head };
+  };
+  const verticalDrum = (r, h, shellMat, headMat, x, y, z, tilt = 0) => {
+    const d = new THREE.Group();
+    d.add(cyl(r, r, h, shellMat, 0, 0, 0, 24));
+    for (const e of [-1, 1]) d.add(cyl(r + 0.012, r + 0.012, 0.028, chrome, 0, e * (h / 2 - 0.012), 0, 24));
+    const head = new THREE.Mesh(new THREE.CircleGeometry(r - 0.012, 24), headMat); head.rotation.x = -Math.PI / 2; head.position.y = h / 2 + 0.006; d.add(head);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; d.add(box(0.024, 0.03, 0.04, chrome, Math.cos(a) * (r + 0.006), 0, Math.sin(a) * (r + 0.006))); }
+    d.position.set(x, y, z); d.rotation.x = tilt;
+    return { group: d, head };
+  };
+
+  // --- kick drum (22") with a painted front head
+  const kickTex = canvasTex('drum-kick-head', 256, 256, (c, W, H) => {
+    const gr = c.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, '#ffd1e3'); gr.addColorStop(0.7, '#ff8fbd'); gr.addColorStop(1, '#e05a98');
+    c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    // Kuromi hood with pink skull
+    c.fillStyle = '#1c1624'; c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(74, 112); c.lineTo(38, 44); c.lineTo(104, 74); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(182, 112); c.lineTo(218, 44); c.lineTo(152, 74); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(128, 126, 64, 54, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#fff7fb'; c.beginPath(); c.ellipse(128, 136, 46, 36, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1c1624'; c.beginPath(); c.ellipse(110, 134, 8, 10, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(146, 134, 8, 10, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#1c1624'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(128, 148, 12, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke();
+    c.fillStyle = '#ff5fa2'; c.beginPath(); c.ellipse(128, 92, 15, 14, 0, 0, Math.PI * 2); c.fill(); c.fillRect(119, 98, 18, 10);
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(123, 92, 3.6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(133, 92, 3.6, 0, Math.PI * 2); c.fill();
+  });
+  const kick = lyingDrum(0.31, 0.4, shellBlack, new THREE.MeshStandardMaterial({ map: kickTex, roughness: 0.6 }), 0, 0.33, 0);
+  g.add(kick.group);
+  // chrome kick spurs
+  for (const s of [-1, 1]) { const sp = box(0.03, 0.03, 0.26, chrome, s * 0.3, 0.08, 0.1); sp.rotation.x = 0.6; g.add(sp); }
+  // --- two rack toms over the kick, angled toward the drummer
+  const rackL = verticalDrum(0.155, 0.21, shellBlack, headCream, -0.17, 0.8, -0.06, 0.42);
+  const rackR = verticalDrum(0.175, 0.23, shellPink, headCream, 0.17, 0.82, -0.06, 0.42);
+  g.add(rackL.group, rackR.group);
+  g.add(cyl(0.018, 0.018, 0.3, chrome, 0, 0.68, -0.02, 8));
+  // --- floor tom (right of the drummer, their left), with three legs
+  const floorTom = verticalDrum(0.21, 0.34, shellBlack, headPink, 0.52, 0.42, -0.05, 0);
+  g.add(floorTom.group);
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; const leg = cyl(0.012, 0.012, 0.5, chrome, 0.52 + Math.cos(a) * 0.22, 0.24, -0.05 + Math.sin(a) * 0.22, 8); leg.rotation.z = -Math.cos(a) * 0.16; leg.rotation.x = Math.sin(a) * 0.16; g.add(leg); }
+  // --- snare (left of the drummer, their right) on a stand
+  const snare = verticalDrum(0.185, 0.145, shellWhite, headCream, -0.44, 0.62, 0.14, 0);
+  g.add(snare.group);
+  g.add(cyl(0.02, 0.02, 0.55, chrome, -0.44, 0.3, 0.14, 8));
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4; const leg = cyl(0.011, 0.011, 0.36, chrome, -0.44 + Math.cos(a) * 0.12, 0.09, 0.14 + Math.sin(a) * 0.12, 8); leg.rotation.z = Math.cos(a) * 0.5; leg.rotation.x = -Math.sin(a) * 0.5; g.add(leg); }
+  // My Melody bow clipped to the snare rim
+  for (const s of [-1, 1]) { const lobe = ball(0.045, shellPink, -0.44 + s * 0.045, 0.705, 0.33, 10); lobe.scale.set(1, 0.8, 0.5); g.add(lobe); }
+  g.add(ball(0.022, shellWhite, -0.44, 0.705, 0.335, 8));
+  // --- hi-hat stand (far left) with a Kuromi skull charm on the rod
+  g.add(cyl(0.012, 0.012, 1.05, chrome, -0.68, 0.52, 0.02, 8));
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.2; const leg = cyl(0.011, 0.011, 0.3, chrome, -0.68 + Math.cos(a) * 0.1, 0.09, 0.02 + Math.sin(a) * 0.1, 8); leg.rotation.z = Math.cos(a) * 0.55; leg.rotation.x = -Math.sin(a) * 0.55; g.add(leg); }
+  const hhBottom = cyl(0.185, 0.185, 0.008, brass, -0.68, 0.9, 0.02, 26); hhBottom.rotation.z = 0.06; g.add(hhBottom);
+  const hhTop = cyl(0.185, 0.185, 0.008, brass, -0.68, 0.925, 0.02, 26); hhTop.rotation.z = 0.06; g.add(hhTop);
+  g.add(cyl(0.03, 0.06, 0.03, brass, -0.678, 0.955, 0.02, 14));
+  g.add(ball(0.03, std(0xffffff, { roughness: 0.5 }), -0.68, 1.07, 0.02, 10)); g.add(cone(0.04, 0.06, padBlack, -0.68, 1.1, 0.02, 8));   // little skull charm
+  // --- crash cymbal (left, higher) and ride cymbal (right)
+  const crashStand = new THREE.Group();
+  crashStand.add(cyl(0.012, 0.012, 1.5, chrome, 0, 0.75, 0, 8));
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.9; const leg = cyl(0.011, 0.011, 0.32, chrome, Math.cos(a) * 0.11, 0.09, Math.sin(a) * 0.11, 8); leg.rotation.z = Math.cos(a) * 0.55; leg.rotation.x = -Math.sin(a) * 0.55; crashStand.add(leg); }
+  const crash = new THREE.Group();
+  crash.add(cyl(0.25, 0.25, 0.01, brass, 0, 0, 0, 30)); crash.add(cyl(0.06, 0.09, 0.03, brass, 0, 0.02, 0, 16));
+  crash.position.set(0, 1.5, 0); crash.rotation.z = 0.24; crash.rotation.x = 0.1; crashStand.add(crash);
+  crashStand.position.set(-0.52, 0, -0.42); g.add(crashStand);
+  const rideStand = new THREE.Group();
+  rideStand.add(cyl(0.012, 0.012, 1.15, chrome, 0, 0.575, 0, 8));
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 1.6; const leg = cyl(0.011, 0.011, 0.32, chrome, Math.cos(a) * 0.11, 0.09, Math.sin(a) * 0.11, 8); leg.rotation.z = Math.cos(a) * 0.55; leg.rotation.x = -Math.sin(a) * 0.55; rideStand.add(leg); }
+  const ride = new THREE.Group();
+  ride.add(cyl(0.29, 0.29, 0.01, brass, 0, 0, 0, 32)); ride.add(cyl(0.07, 0.1, 0.03, brass, 0, 0.02, 0, 16));
+  ride.position.set(0, 1.14, 0); ride.rotation.z = -0.18; ride.rotation.x = 0.08; rideStand.add(ride);
+  rideStand.position.set(0.72, 0, 0.18); g.add(rideStand);
+  // --- throne at the drummer's spot
+  g.add(cyl(0.035, 0.035, 0.44, chrome, 0, 0.24, -0.64, 10));
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 1.2; const leg = cyl(0.012, 0.012, 0.42, chrome, Math.cos(a) * 0.15, 0.07, -0.64 + Math.sin(a) * 0.15, 8); leg.rotation.z = Math.cos(a) * 0.72; leg.rotation.x = -Math.sin(a) * 0.72; g.add(leg); }
+  g.add(cyl(0.2, 0.2, 0.085, padBlack, 0, 0.5, -0.64, 22));
+  g.add(cyl(0.205, 0.205, 0.03, shellPink, 0, 0.55, -0.64, 22));
+  g.add(cyl(0.19, 0.19, 0.05, padBlack, 0, 0.73, -0.84, 22));
+  g.add(cyl(0.02, 0.02, 0.2, chrome, 0, 0.62, -0.84, 8));
+  // --- tiny Kuromi & My Melody plushies sitting either side of the kick
+  const kFig = buildKuromiFigurine(0.42); kFig.position.set(-0.36, 0.02, 0.24); kFig.rotation.y = 0.4; g.add(kFig);
+  const mFig = buildMelodyFigurine(0.42); mFig.position.set(0.38, 0.02, 0.26); mFig.rotation.y = -0.4; g.add(mFig);
+  // pink rug under the kit
+  const rug = cyl(0.98, 0.98, 0.012, std(0x2a1f3d, { roughness: 0.95 }), 0.02, 0.012, -0.1, 36); g.add(rug);
+  return { group: g, kickHead: kick.head, snareHead: snare.head, tomL: rackL.head, tomR: rackR.head, floorHead: floorTom.head, hhTop, crash, ride };
+}
+
+function buildSecretRoom(state, owned) {
+  const g = new THREE.Group();
+  const shell = roomShell({
+    floorTex: woodTexture('#573a63', 'rgba(24,13,32,.45)'),
+    wallTex: plasterTexture('wall-music', '#41305e', '#2f2147', 'rgba(255,143,189,.07)', 'stars', 'rgba(255,214,120,.24)'),
+    dadoColor: 0x2c2044,
+    bandKey: 'blue',
+    rugTex: rugTexture('rug-music', '#2b2144', '#ff8fbd', 'rgba(255,143,189,.55)', '#c9a0ff'),
+    rugPos: [0.1, 0.02, 0.55], rugScale: 1.25,
+    doorZ: 2.9,
+  });
+  g.add(shell);
+
+  // ---- neon "RIN AND FRIENDS CONCERT" sign on the back wall (two lines so it reads big from the camera)
+  const signTex = canvasTex('sign-rin-friends-concert', 640, 160, (c, W, H) => {
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(20,12,30,.86)'; c.strokeStyle = '#ff7fb8'; c.lineWidth = 8; c.beginPath(); c.rect(8, 8, W - 16, H - 16); c.fill(); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = '#ff4f9a'; c.shadowBlur = 24; c.fillStyle = '#ffe3f0'; c.font = '900 56px sans-serif';
+    c.fillText('RIN AND FRIENDS', W / 2, 58);
+    c.shadowColor = '#9a6bff'; c.fillStyle = '#fff0fa'; c.font = '900 44px sans-serif';
+    c.fillText('CONCERT', W / 2, 114);
+    c.shadowBlur = 0; c.fillStyle = '#ff9ccb'; c.font = '900 36px sans-serif'; c.fillText('\u2665', 104, 116); c.fillText('\u2665', W - 104, 116);
+  });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, transparent: true, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.95, roughness: 0.6 });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.675), signMat);
+  sign.position.set(0.15, 3.62, -HALF + 0.2); g.add(sign);
+
+  // ---- bunting in Kuromi black / My Melody pink / white / lilac
+  const bun1 = buildBunting(4.4, 13, [0x2b2233, 0xff6fa5, 0xfff5fa, 0xb794f6, 0xffd1e3], 0.34);
+  bun1.position.set(-1.7, 3.45, -HALF + 0.28); g.add(bun1);
+  const bun2 = buildBunting(3.0, 9, [0xff9ccb, 0xfff5fa, 0x2b2233, 0xffd1e3, 0xc9a0ff], 0.28);
+  bun2.position.set(2.5, 3.36, -HALF + 0.28); bun2.rotation.z = -0.06; g.add(bun2);
+
+  // ---- character posters (back wall + left wall)
+  const pBack = [['kuromi', 2.62, 2.42, -0.035], ['melody', 3.3, 2.48, 0.03], ['kitty', 3.96, 2.4, -0.02]];
+  for (const [kind, px, py, rz] of pBack) { const p = makePoster(kind, 0.58, 0.78); p.position.set(px, py, -HALF + 0.2); p.rotation.z = rz; g.add(p); }
+  for (const [kind, pz, rz] of [['kuromi', -3.55, 0.03], ['kitty', -2.85, -0.03]]) {
+    const p = makePoster(kind, 0.64, 0.86); p.position.set(-HALF + 0.2, 2.5, pz); p.rotation.y = Math.PI / 2; p.rotation.z = rz; g.add(p);
+  }
+
+  // ---- stage riser for the drums
+  const riser = box(3.6, 0.2, 2.5, std(0x241a36, { roughness: 0.72 }), 0.55, 0.1, -3.15); g.add(riser);
+  g.add(box(3.6, 0.03, 0.05, std(0xff6fa5, { roughness: 0.5, emissive: 0xff3f8c, ei: 0.5 }), 0.55, 0.2, -1.92));
+  const riserLights = [];
+  const rlCols = [0xff6fa5, 0xb794f6, 0xfff0a8, 0x8fe0ff];
+  for (let i = 0; i < 7; i++) {
+    const m = std(rlCols[i % 4], { roughness: 0.4, emissive: rlCols[i % 4], ei: 1.2 });
+    const b = ball(0.045, m, 0.55 - 1.5 + i * 0.5, 0.2, -1.93, 10); b.castShadow = false; g.add(b); riserLights.push(m);
+  }
+
+  // ---- the drum kit on the riser (scaled a little so the drummer can reach every piece)
+  const kit = buildDrumKit();
+  kit.group.position.set(0.55, 0.2, -2.36);
+  kit.group.scale.setScalar(0.92);
+  g.add(kit.group);
+
+  // ---- amps: a half stack in the back-left corner and Rin's combo behind her
+  const stackBase = makeAmp(0.96, 0.78, 0.42); stackBase.position.set(-3.55, 0, -3.5); stackBase.rotation.y = 0.62; g.add(stackBase);
+  const stackTop = makeAmp(0.96, 0.42, 0.4); stackTop.position.set(-3.55, 0.82, -3.52); stackTop.rotation.y = 0.62; g.add(stackTop);
+  const combo = makeAmp(0.72, 0.62, 0.34); combo.position.set(-3.05, 0, -0.35); combo.rotation.y = 0.78; g.add(combo);
+
+  // ---- the Kuromi Strat on its stand + its jack cable snaking over to the amp
+  const stand = buildGuitarStand(); stand.position.set(-3.28, 0, -1.55); stand.rotation.y = 0.5; g.add(stand);
+  const showGuitar = buildKuromiStrat();
+  showGuitar.position.set(-3.28, 0.44, -1.52); showGuitar.rotation.set(-0.13, 0.5, -0.05); g.add(showGuitar);
+  const cable = (() => {
+    const cv = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-3.05, 0.5, -1.42), new THREE.Vector3(-2.95, 0.05, -1.25), new THREE.Vector3(-2.6, 0.03, -0.6), new THREE.Vector3(-2.75, 0.04, 0.05),
+      new THREE.Vector3(-3.15, 0.22, 0.1), new THREE.Vector3(-3.3, 0.42, -0.05),
+    ]);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(cv, 40, 0.014, 6, false), std(0x111116, { roughness: 0.6 }));
+    m.castShadow = true; return m;
+  })();
+  g.add(cable);
+  g.add(cyl(0.022, 0.022, 0.06, std(0xe2b84a, { roughness: 0.3, metalness: 0.85 }), -3.05, 0.5, -1.42, 10));
+
+  // ---- disco / mirror ball hanging above the dance floor
+  const ballG = new THREE.Group();
+  const mirrorMat = std(0xd9dcf0, { roughness: 0.12, metalness: 0.95, emissive: 0x6a5fa0, ei: 0.35 });
+  const sphere = ball(0.26, mirrorMat, 0, 0, 0, 20); sphere.scale.set(1, 1, 1); ballG.add(sphere);
+  { // little mirrored facets: a ring of tiny bright tiles around the equator
+    const tileMat = std(0xfff6fb, { roughness: 0.1, metalness: 0.6, emissive: 0xffffff, ei: 0.8 });
+    for (let r = -2; r <= 2; r++) for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + r * 0.3, lat = r * 0.36, rr = Math.cos(lat) * 0.262;
+      const tile = box(0.055, 0.055, 0.012, tileMat, Math.cos(a) * rr, Math.sin(lat) * 0.262, Math.sin(a) * rr, -a + Math.PI / 2);
+      tile.rotation.y = Math.PI / 2 - a; tile.rotation.x = lat; tile.castShadow = false; ballG.add(tile);
+    }
+  }
+  ballG.position.set(0.65, 3.62, -0.55); g.add(ballG);
+  g.add(cyl(0.008, 0.008, 0.75, std(0x3a3148, { roughness: 0.5 }), 0.65, 4.0, -0.55, 6));
+
+  // ---- party lights: three coloured spot lights on little truss bars (off until the song starts)
+  const party = [];
+  const trussMat = std(0x262032, { roughness: 0.5, metalness: 0.5 });
+  for (const [lx, lz, col] of [[-2.3, -4.3, 0xff4f9a], [0.5, -4.35, 0x8f6bff], [3.3, -4.3, 0x35c8ff]]) {
+    const bar = cyl(0.03, 0.03, 2.6, trussMat, lx, 3.72, lz, 8); bar.rotation.z = Math.PI / 2; g.add(bar);
+    const head = new THREE.Group();
+    head.add(cyl(0.12, 0.15, 0.24, std(0x1c1826, { roughness: 0.45, metalness: 0.4 }), 0, 0, 0, 16));
+    const lensMat = std(col, { roughness: 0.3, emissive: col, ei: 0 });
+    const lens = cyl(0.1, 0.1, 0.03, lensMat, 0, -0.13, 0, 16); head.add(lens);
+    head.position.set(lx, 3.5, lz + 0.05); g.add(head);
+    const spot = new THREE.SpotLight(col, 0, 14, 0.42, 0.55, 1.2);
+    spot.position.set(lx, 3.4, lz + 0.1); spot.target.position.set(lx * 0.35 + 0.5, 0.2, 0.4); g.add(spot); g.add(spot.target);
+    party.push({ head, lensMat, spot, col, baseX: lx, baseZ: lz + 0.05 });
+  }
+  // two soft coloured point lights washing the floor + the disco ball light
+  const washA = new THREE.PointLight(0xff5fa2, 0, 9, 1.6); washA.position.set(-0.6, 2.6, 0.2); g.add(washA);
+  const washB = new THREE.PointLight(0x8f6bff, 0, 9, 1.6); washB.position.set(1.8, 2.6, 0.9); g.add(washB);
+  const ballLight = new THREE.PointLight(0xffe9f6, 0, 10, 1.5); ballLight.position.set(0.65, 3.5, -0.55); g.add(ballLight);
+
+  // ---- the animal crew's little side stage (a round cushion rug); Mochi + friends dance here
+  const animalRug = cyl(1.08, 1.08, 0.014, std(0xff9ccb, { roughness: 0.95, emissive: 0xff5fa2, ei: 0.12 }), 3.2, 0.014, 1.0, 30); g.add(animalRug);
+  const animalRing = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.06, 36), new THREE.MeshStandardMaterial({ color: 0xfff2f8, roughness: 0.8, emissive: 0xffd1e3, emissiveIntensity: 0.35 }));
+  animalRing.rotation.x = -Math.PI / 2; animalRing.position.set(3.2, 0.024, 1.0); g.add(animalRing);
+  // the animal friends: Biscuit the husky, Zippy the cheetah and Peggy the calico
+  const pets = [];
+  // two tidy rows facing the room, each pet on its own quarter of the rug so nobody bumps or clips
+  // (front row: Biscuit the husky, then Mochi in the band code; back row: Zippy the cheetah and Peggy the calico)
+  const petSpots = [['husky', 2.70, 0.42, 0.18], ['cheetah', 2.80, 1.60, 0.22], ['calico', 3.62, 1.50, -0.22]];
+  for (const [kind, px, pz, ry] of petSpots) {
+    const pet = buildPet(kind); pet.group.position.set(px, 0, pz); pet.group.rotation.y = ry; g.add(pet.group);
+    pets.push({ pet, kind, x: px, z: pz, ry });
+  }
+
+  // ---- a little merch table with a boombox at the right wall? keep the right side open for the animals
+  // ---- soft cotton-candy ceiling drapes: a string of star lights across the room
+  const stars = buildFairyLights(); if (stars) { stars.position.set(0.4, 3.95, 0.6); stars.rotation.y = 0.35; stars.scale.setScalar(1.15); g.add(stars); }
+
+  // album snapshots hung on this room's walls
+  hangPhotos(g, 'music', state);
+
+  const anchors = [
+    { action: 'band', label: 'Start the song', pos: new THREE.Vector3(0.55, 1.15, -2.2), icon: 'music' },
+    { action: 'pet', label: 'Pet Mochi & friends', pos: new THREE.Vector3(3.2, 0.55, 1.0), icon: 'paw' },
+  ];
+  // label the guitar / drums hotspots through userData so taps anywhere on them start the band
+  showGuitar.traverse((o) => { if (o.isMesh) o.userData.action = 'band'; });
+  kit.group.traverse((o) => { if (o.isMesh) o.userData.action = 'band'; });
+
+  const bandDyn = {
+    showGuitar, kit, party, washA, washB, ballLight, ballG, riserLights, animalRug, animalRing, pets,
+    on: 0, beat: 1, kick: 1, snare: 0, hat: 0, crash: 0, ride: 0, spin: 0,
+  };
+  return { group: g, anchors, lights: {}, dynamics: { shell, band: bandDyn } };
+}
+
 /* Pastel pink tiled bathroom: checker-tiled floor, tiled dado with a heart-and-bow band, marble
    washstand with a brass tap, round brass mirror, towel pegs, wicker laundry basket,
    and (when bought) a painted hamam bathtub, sponge basket, towel ladder and apothecary shelf. */
@@ -7963,6 +8398,39 @@ export function createDiorama(canvas) {
   let danceHoldUntil = 0;
   let catPetLockUntil = 0;      // while > now Mochi stays put and purrs for whoever is petting him
 
+  // ---- Secret Room band: Rin on guitar, Danny on drums, Noya dancing out front, Mochi and his pals
+  //      bopping on the side stage. Driven by the song clock the app passes in (bandTimeFn) and the
+  //      per-beat accents measured from the track (bandMap, from analyzeBand in bandbeat.js). ----
+  const BAND_SPOT = {
+    rin: { x: -1.55, z: -0.45, ry: 0.34 },
+    danny: { x: 0.55, y: -0.05, z: -2.95 },
+    noya: { x: 0.95, z: 1.95, ry: -0.28 },
+    cat: { x: 3.70, z: 0.46, ry: -0.16 },
+  };
+  // Rin's guitar, held across her body: the neck points up to her left (+x), the body rests by her right hip
+  const BAND_GUITAR = { x: 0.02, y: 1.02, z: 0.29, rx: -0.16, ry: 0.1, rz: -1.02, s: 0.82 };
+  let bandOn = false;
+  let bandEnded = false;        // the song has finished: cast holds a relaxed after-show pose until Exit
+  let bandTimeFn = null;        // () => seconds into the song
+  let bandMap = null;           // accent table from analyzeBand()
+  let bandLastI = -1, bandLastPart = '';
+  let bandT = 0, bandBeat = bandAt(0, null), bandClock = 0, bandSeed = 0;
+  let bandGuitar = null;        // Rin's own Kuromi Strat (built on first use, hung on her body)
+  let bandSticks = null;        // Danny's drumsticks [{ mesh, rest, tip }]
+  let bandLift = 0;             // 0..1 eased "band is on stage" weight
+  let bandParty = 0;            // 0..1 eased party-light weight
+  let bandFlare = 0;            // extra flash on the big downbeats
+  let bandHold = 0;             // smoothed "hold the pose" weight so stopping the band eases back
+  let bandSpin = 0, bandGroove = 0, bandNoyaYaw = 0, bandNoyaPos = { x: BAND_SPOT.noya.x, z: BAND_SPOT.noya.z };
+  let bandNoyaSpin = 0, bandNoyaSpinV = 0;
+  let bandNoyaMove = 0, bandNoyaBar = -1;      // Noya's current dance move and the 8-beat bar it was chosen for
+  let bandFretY = 0.56;                        // where the fretting hand sits along the neck (guitar-local y)
+  let bandStrum = 0;                           // strumming-hand height (guitar-local y) right now, for the smoke test
+  let bandCatTwirl = 0, bandCatTwirlTo = 0, bandCatBar = -1;   // Mochi's eased twirl on the rug
+  const bandHit = { kick: 0, snare: 0, hat: 0, crash: 0, ride: 0, tomR: 0, tomL: 0, floor: 0, strum: 0, off: 0, loud: 0 };
+  const bandPetHop = [0, 0, 0, 0];
+  const bandPetSeed = [0.35, 2.3, 4.1, 5.5];
+
   const cat = buildCat(CAT_DEFAULT_LOOK);
   cat.group.position.set(0.2, 0, 0.6);
   scene.add(cat.group);
@@ -8372,6 +8840,7 @@ export function createDiorama(canvas) {
      seconds, wave when chatting, then head home. Works for both rigs. */
   function updateVisitorRig(rig, now, dt, t) {
     const { model, cfg } = rig;
+    if (rig.musicMode) return;      // on stage in the Secret Room: bandFrame poses them
     // ---- park encounter: stand at the park spot beside Rin, wave hello, fuss their animal ----
     if (rig.parkMode) {
       if (currentRoom !== 'park') { model.group.visible = false; if (rig.pet) rig.pet.group.visible = false; return; }
@@ -8633,6 +9102,746 @@ export function createDiorama(canvas) {
     if (rig.petHeart) rig.petHeart.visible = false;
   }
 
+  /* ----- Secret Room band -----
+     Rin plays the Kuromi Strat, Danny drums on the kit, Noya dances out front, and Mochi + Biscuit, Zippy
+     and Peggy bop on their cushion rug. `bandStart` puts everyone on their marks and `bandFrame` (called
+     from the frame loop while bandOn) poses them from the song clock + the beat accents in bandMap. */
+
+  /* ---- Two-bone arm IK ----
+     Every arm hangs along -y from its shoulder pivot (arm.position in bodyWrap space) and its forearm hinges
+     at the elbow (`q` negative bends it forward in the arm's bend plane). While the band plays the arm uses
+     rotation order 'ZYX' — x raises the arm forward/up, y (w) swivels the bend plane around the upright axis
+     at the shoulder, z tips it out to the side — so the shoulder works like a real ball joint. Without that
+     swivel the hand could only reach a slice of the reach ball and fell short of the top of the guitar neck.
+     bandFk gives the hand's offset from the shoulder for joint angles (x, z, w, q). bandReach takes the elbow
+     bend straight from the distance (law of cosines) and solves the three shoulder angles for the direction
+     with damped Gauss-Newton, keeps them inside human limits and eases the rig toward the solution, so the
+     hand lands on the target. `out` gets { solved, gap }: how far the IK can physically get, and how far
+     the (eased) hand is from the asked-for spot this frame. */
+  const bandFkOut = [0, 0, 0];
+  function bandFk(L1, L2, x, z, w, q, out) {
+    const a = -(L1 + L2 * Math.cos(q)), b = -L2 * Math.sin(q);
+    const cx = Math.cos(x), sx = Math.sin(x), sw = Math.sin(w), cw = Math.cos(w), sz = Math.sin(z), cz = Math.cos(z);
+    // 'ZYX' euler: Rx (raise forward) first, then Ry (swivel), then Rz (tip out to the side)
+    const u = a * cx - b * sx, v = a * sx + b * cx;
+    const px = v * sw, py = u, pz = v * cw;
+    out[0] = px * cz - py * sz; out[1] = px * sz + py * cz; out[2] = pz;
+    return out;
+  }
+  function bandDet3(a, b, c, d, e, f, g, h, i) {
+    return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  }
+  function bandReach(a, tx, ty, tz, k, out) {
+    if (!a.ik) {
+      if (a.arm.rotation.order !== 'ZYX') a.arm.rotation.order = 'ZYX';
+      a.ik = { x: a.arm.rotation.x, z: a.arm.rotation.z, w: a.arm.rotation.y, q: a.fore.rotation.x };
+      a.L1 = -a.fore.position.y;
+      a.L2 = a.handLen || 0.3;
+      a.J = new Float64Array(9);
+    }
+    const ik = a.ik, L1 = a.L1, L2 = a.L2, J = a.J;
+    // aim for the nearest point the arm could possibly touch
+    let dx = tx - a.arm.position.x, dy = ty - a.arm.position.y, dz = tz - a.arm.position.z;
+    const dist = Math.hypot(dx, dy, dz) || 1e-6;
+    const maxR = (L1 + L2) * 0.995, minR = Math.abs(L1 - L2) * 1.05 + 0.015;
+    const sc = dist > maxR ? maxR / dist : dist < minR ? minR / dist : 1;
+    dx *= sc; dy *= sc; dz *= sc;
+    // the elbow bend follows from the distance alone, so the hand always sits at the right radius
+    const rho = dist * sc;
+    const cq = Math.max(-1, Math.min(1, (rho * rho - L1 * L1 - L2 * L2) / (2 * L1 * L2)));
+    const q = Math.max(-2.5, Math.min(-0.02, -Math.acos(cq)));
+    let x = ik.x, z = ik.z, w = ik.w;
+    for (let it = 0; it < 12; it++) {
+      bandFk(L1, L2, x, z, w, q, bandFkOut);
+      const ex = dx - bandFkOut[0], ey = dy - bandFkOut[1], ez = dz - bandFkOut[2];
+      if (ex * ex + ey * ey + ez * ez < 1e-10) break;
+      // numeric Jacobian (3x3, one column per shoulder angle) around the current pose
+      const h = 1e-3, f0 = bandFkOut[0], f1 = bandFkOut[1], f2 = bandFkOut[2];
+      bandFk(L1, L2, x + h, z, w, q, bandFkOut); J[0] = (bandFkOut[0] - f0) / h; J[1] = (bandFkOut[1] - f1) / h; J[2] = (bandFkOut[2] - f2) / h;
+      bandFk(L1, L2, x, z + h, w, q, bandFkOut); J[3] = (bandFkOut[0] - f0) / h; J[4] = (bandFkOut[1] - f1) / h; J[5] = (bandFkOut[2] - f2) / h;
+      bandFk(L1, L2, x, z, w + h, q, bandFkOut); J[6] = (bandFkOut[0] - f0) / h; J[7] = (bandFkOut[1] - f1) / h; J[8] = (bandFkOut[2] - f2) / h;
+      // normal equations (JᵀJ + λI) δ = Jᵀe, solved with Cramer's rule
+      const lam = 2e-3;
+      const m00 = J[0] * J[0] + J[1] * J[1] + J[2] * J[2] + lam;
+      const m01 = J[0] * J[3] + J[1] * J[4] + J[2] * J[5];
+      const m02 = J[0] * J[6] + J[1] * J[7] + J[2] * J[8];
+      const m11 = J[3] * J[3] + J[4] * J[4] + J[5] * J[5] + lam;
+      const m12 = J[3] * J[6] + J[4] * J[7] + J[5] * J[8];
+      const m22 = J[6] * J[6] + J[7] * J[7] + J[8] * J[8] + lam;
+      const b0 = J[0] * ex + J[1] * ey + J[2] * ez;
+      const b1 = J[3] * ex + J[4] * ey + J[5] * ez;
+      const b2 = J[6] * ex + J[7] * ey + J[8] * ez;
+      const det = bandDet3(m00, m01, m02, m01, m11, m12, m02, m12, m22);
+      if (Math.abs(det) < 1e-12) break;
+      const dX = bandDet3(b0, m01, m02, b1, m11, m12, b2, m12, m22) / det;
+      const dZ = bandDet3(m00, b0, m02, m01, b1, m12, m02, b2, m22) / det;
+      const dW = bandDet3(m00, m01, b0, m01, m11, b1, m02, m12, b2) / det;
+      x = Math.max(-3.05, Math.min(0.55, x + dX));       // raise: up over the head … a little behind the back
+      z = Math.max(-1.5, Math.min(1.5, z + dZ));         // tip: out to the side, never far past horizontal
+      w = Math.max(-1.45, Math.min(1.45, w + dW));       // swivel: which way the bend plane faces
+    }
+    // remember the solved pose as the next frame's seed (so the solution never jumps or drifts)
+    ik.x = x; ik.z = z; ik.w = w; ik.q = q;
+    bandFk(L1, L2, x, z, w, q, bandFkOut);
+    const err = Math.hypot(dx - bandFkOut[0], dy - bandFkOut[1], dz - bandFkOut[2]);
+    // ease the rig toward the solution so poses blend instead of snapping
+    const ke = k >= 1 ? 1 : Math.max(0, k);
+    a.arm.rotation.x += (x - a.arm.rotation.x) * ke;
+    a.arm.rotation.z += (z - a.arm.rotation.z) * ke;
+    a.arm.rotation.y += (w - a.arm.rotation.y) * ke;
+    a.fore.rotation.x += (q - a.fore.rotation.x) * ke;
+    if (out) {
+      bandFk(L1, L2, a.arm.rotation.x, a.arm.rotation.z, a.arm.rotation.y, a.fore.rotation.x, bandFkOut);
+      out.solved = err;
+      out.gap = Math.hypot(tx - a.arm.position.x - bandFkOut[0], ty - a.arm.position.y - bandFkOut[1], tz - a.arm.position.z - bandFkOut[2]);
+      out.t = [tx, ty, tz]; out.dist = dist;
+    }
+    return err;
+  }
+
+  // points in the guitar's own space → bodyWrap space (where Rin's shoulders and the IK live)
+  const bandTmpA = new THREE.Vector3(), bandTmpB = new THREE.Vector3();
+  const bandInvM = new THREE.Matrix4();
+  const bandProbeV = new THREE.Vector3();
+  /* World-space check for the smoke test: how far the actual hand (fore end, in world space, after every
+     parent transform) is from the hand target (also taken to world space through the arm's parent). */
+  function bandHandGap(a) {
+    if (!a || !a.reach || !a.reach.t) return null;
+    a.fore.updateWorldMatrix(true, false);
+    a.fore.localToWorld(bandProbeV.set(0, -a.handLen, 0));
+    const hx = bandProbeV.x, hy = bandProbeV.y, hz = bandProbeV.z;
+    bandProbeV.set(a.reach.t[0], a.reach.t[1], a.reach.t[2]);
+    a.arm.parent.updateWorldMatrix(true, false);
+    bandProbeV.applyMatrix4(a.arm.parent.matrixWorld);
+    return +Math.hypot(hx - bandProbeV.x, hy - bandProbeV.y, hz - bandProbeV.z).toFixed(4);
+  }
+  function bandElbowBody(a) {
+    if (!a || !a.fore) return null;
+    a.fore.updateWorldMatrix(true, false);
+    a.fore.getWorldPosition(bandProbeV);
+    a.arm.parent.updateWorldMatrix(true, false);
+    a.arm.parent.worldToLocal(bandProbeV);
+    return [+bandProbeV.x.toFixed(3), +bandProbeV.y.toFixed(3), +bandProbeV.z.toFixed(3)];
+  }
+  function bandOnGuitar(gx, gy, gz, out) {
+    if (!bandGuitar) return out.set(gx, gy, gz);
+    bandGuitar.updateMatrix();
+    return out.set(gx, gy, gz).applyMatrix4(bandGuitar.matrix);
+  }
+
+  // drum targets in Danny's own space (he sits at BAND_SPOT.danny facing +z, kit at 0.55, -2.36 scaled 0.92)
+  const BAND_DRUM = {
+    snare: [-0.405, 0.9, 0.72], hats: [-0.63, 1.09, 0.6], tomR: [-0.16, 1.07, 0.53], crash: [-0.48, 1.6, 0.22],
+    ride: [0.66, 1.28, 0.75], tomL: [0.155, 1.09, 0.53], floor: [0.48, 0.79, 0.54],
+    restR: [-0.3, 0.86, 0.16], restL: [0.3, 0.86, 0.16],
+  };
+
+  /* Bring Danny and Noya on stage, Rin to her mark, the guitar off its stand and the sticks into Danny's
+     hands. Called when the song starts (and again if the room is rebuilt while it plays). */
+  function bandPlaceCast() {
+    danai.group.visible = true;
+    danai.group.position.set(BAND_SPOT.rin.x, 0, BAND_SPOT.rin.z);
+    danai.group.rotation.y = BAND_SPOT.rin.ry;
+    const dm = visitorRigs.danny.model, nm = visitorRigs.noya.model;
+    dm.group.visible = true; dm.group.position.set(BAND_SPOT.danny.x, BAND_SPOT.danny.y, BAND_SPOT.danny.z); dm.group.rotation.y = 0;
+    nm.group.visible = true; nm.group.position.set(bandNoyaPos.x, 0, bandNoyaPos.z); nm.group.rotation.y = bandNoyaYaw;
+    if (dm.box) dm.box.visible = false; if (nm.box) nm.box.visible = false;
+    for (const key of ['danny', 'noya']) {
+      const rig = visitorRigs[key];
+      if (rig.pet) rig.pet.group.visible = false;
+      if (rig.petHeart) rig.petHeart.visible = false;
+    }
+  }
+
+  function bandStart(opts = {}) {
+    bandTimeFn = typeof opts.time === 'function' ? opts.time : null;
+    bandMap = opts.map || null;
+    bandLastI = -1; bandLastPart = '';
+    bandT = 0; bandBeat = bandAt(0, bandMap);
+    bandClock = performance.now(); bandSeed = Math.random() * 6.28;
+    for (const k in bandHit) bandHit[k] = 0;
+    bandEnded = false;
+    bandLift = 0; bandParty = 0; bandFlare = 0; bandHold = 0; bandGroove = 0; bandSpin = 0;
+    bandNoyaYaw = -0.28; bandNoyaPos.x = BAND_SPOT.noya.x; bandNoyaPos.z = BAND_SPOT.noya.z; bandNoyaSpin = 0; bandNoyaSpinV = 0;
+    bandNoyaMove = 0; bandNoyaBar = -1; bandFretY = 0.56; bandStrum = 0; bandCatTwirl = 0; bandCatTwirlTo = 0; bandCatBar = -1;
+    for (let i = 0; i < bandPetHop.length; i++) bandPetHop[i] = 0;
+    // Rin drops whatever she was doing and gets on her mark
+    if (doorWalk) doorWalk = null;
+    danaiAct = null; danaiGo = null; danaiLook = null; catBiz = null; catCall = null; catDoor = null; followDanai = false;
+    if (treatAnim) { treatAnim = null; treat.visible = false; }
+    danaiNextIdle = Infinity; danaiRoamAt = Infinity;
+    danceOn = false; danceHoldUntil = 0;
+    setDanaiShowerState(false, false);
+    destRing.visible = false;
+    // visitors switch from visiting mode to band mode
+    for (const key of ['danny', 'noya']) {
+      const rig = visitorRigs[key];
+      rig.mode = 'hidden'; rig.parkMode = false; rig.musicMode = true; parkResetMood(rig);
+      rig.talkUntil = 0; rig.petUntil = 0; rig.petAt = Infinity; rig.target.set(rig.cfg.wait.x, rig.cfg.wait.z);
+      rig.model.legs.forEach((leg) => { leg.rotation.x = 0; leg.rotation.z = 0; });
+      resetPetPlay(rig);
+    }
+    // the guitar comes off its stand and into Rin's hands; the sticks into Danny's
+    const dyn = roomData && roomData.dynamics && roomData.dynamics.band;
+    if (dyn && dyn.showGuitar) dyn.showGuitar.visible = false;
+    if (!bandGuitar) {
+      bandGuitar = buildKuromiStrat();
+      bandGuitar.scale.setScalar(BAND_GUITAR.s);
+      bandGuitar.position.set(BAND_GUITAR.x, BAND_GUITAR.y, BAND_GUITAR.z);
+      bandGuitar.rotation.set(BAND_GUITAR.rx, BAND_GUITAR.ry, BAND_GUITAR.rz);
+      danai.bodyWrap.add(bandGuitar);
+    }
+    bandGuitar.updateMatrix();
+    bandGuitar.visible = true;
+    if (!bandSticks) {
+      bandSticks = [];
+      const dm = visitorRigs.danny.model;
+      const woodM = std(0xe2b27a, { roughness: 0.55 });
+      const tipM = std(0xfff0d8, { roughness: 0.4 });
+      for (let i = 0; i < 2; i++) {
+        const m = new THREE.Group();
+        m.add(cyl(0.011, 0.016, 0.34, woodM, 0, -0.34, 0, 8));
+        m.add(ball(0.02, tipM, 0, -0.51, 0, 8));
+        m.position.set(0, -0.3, 0.02);
+        m.visible = false;
+        dm.arms[i].fore.add(m);
+        bandSticks.push(m);
+      }
+    }
+    bandSticks.forEach((s) => { s.visible = true; });
+    // hand reach (shoulder → fingertips) for the IK, and a fresh seed each show so the arms ease in from rest
+    for (const A of danai.arms) { A.handLen = 0.34; A.ik = null; A.reach = { solved: 0, gap: 0 }; }
+    for (const A of visitorRigs.danny.model.arms) { A.handLen = 0.38; A.ik = null; A.reach = { solved: 0, gap: 0 }; }
+    for (const A of visitorRigs.noya.model.arms) { A.handLen = 0.33; A.ik = null; A.reach = null; }
+    catPetLockUntil = 0;
+    if (cat.group.visible) { catPose = 'happy'; poseUntil = Infinity; }
+    bandOn = true;
+    bandPlaceCast();
+    return true;
+  }
+
+  /* The song finished by itself: keep the cast on stage in a relaxed after-show pose (lights dimmed to a
+     soft glow) until the player presses Exit or leaves the room. */
+  function bandEnd() {
+    if (!bandOn) return false;
+    bandEnded = true;
+    bandTimeFn = () => 1e6;                 // bandAt() reports the outro: no hits, gentle sway
+    return true;
+  }
+
+  function bandStop() {
+    const was = bandOn;
+    bandOn = false;
+    bandEnded = false;
+    bandTimeFn = null; bandMap = null;
+    for (const key of ['danny', 'noya']) {
+      const rig = visitorRigs[key];
+      rig.musicMode = false;
+      rig.model.group.visible = false;
+      rig.model.group.position.set(rig.cfg.wait.x, 0, rig.cfg.wait.z);
+      rig.model.group.rotation.y = 0.25;
+      rig.target.set(rig.cfg.wait.x, rig.cfg.wait.z);
+      rig.model.legs.forEach((leg) => { leg.rotation.x = 0; leg.rotation.z = 0; });
+      if (rig.model.box) rig.model.box.visible = true;
+      if (rig.pet) rig.pet.group.visible = false;
+      if (rig.petHeart) rig.petHeart.visible = false;
+      resetPetPlay(rig);
+    }
+    if (bandGuitar) bandGuitar.visible = false;
+    if (bandSticks) bandSticks.forEach((s) => { s.visible = false; });
+    // the IK leaves the arms in 'ZYX' order with a shoulder swivel; put both rigs back the way everything else expects
+    for (const arms of [danai.arms, visitorRigs.danny.model.arms, visitorRigs.noya.model.arms]) {
+      for (const A of arms) {
+        A.arm.rotation.order = 'XYZ'; A.arm.rotation.y = 0; A.ik = null; A.reach = null;
+      }
+    }
+    const dyn = roomData && roomData.dynamics && roomData.dynamics.band;
+    if (dyn) {
+      if (dyn.showGuitar) dyn.showGuitar.visible = true;
+      for (const p of dyn.party) { p.spot.intensity = 0; p.lensMat.emissiveIntensity = 0; p.head.rotation.set(0, 0, 0); }
+      dyn.washA.intensity = 0; dyn.washB.intensity = 0; dyn.ballLight.intensity = 0;
+      for (const m of dyn.riserLights) m.emissiveIntensity = 0.3;
+      dyn.animalRing.material.emissiveIntensity = 0.35;
+      dyn.on = 0;
+      for (const p of dyn.pets) {
+        p.pet.group.position.set(p.x, 0, p.z); p.pet.group.rotation.set(0, p.ry, 0); p.pet.group.scale.set(1, 1, 1); p.pet.hopUntil = 0;
+        if (p.pet.head) p.pet.head.rotation.set(0, 0, 0);
+        if (p.pet.tail) p.pet.tail.rotation.set(p.kind === 'cheetah' ? -0.22 : 0, 0, 0);
+        if (p.pet.legs) for (const leg of p.pet.legs) leg.rotation.x = 0;
+      }
+    }
+    bandLift = 0; bandParty = 0; bandFlare = 0; bandHold = 0;
+    // Rin and Mochi go back to their own lives (unless we are still in the Secret Room, where chores stay off)
+    danaiNextIdle = currentRoom === 'music' ? Infinity : performance.now() + 1200;
+    danaiRoamAt = currentRoom === 'music' ? Infinity : performance.now() + 16000 + Math.random() * 7000;
+    if (catPose === 'happy' && poseUntil === Infinity) { catPose = 'idle'; poseUntil = 0; }
+    cat.group.rotation.z = 0;
+    if (cat.group.visible) catTarget.set(cat.group.position.x, 0, cat.group.position.z);
+    return was;
+  }
+
+  /* Per-frame band animation (called from the frame loop right after the visitors update, so it has the
+     last word on Rin, Danny, Noya, Mochi, the pets and the party lights while the song plays). */
+  function bandFrame(now, dt, t) {
+    const dyn = roomData && roomData.dynamics && roomData.dynamics.band;
+    // the band owns the room: no chores, no wandering off and no click-to-walk while it is on stage
+    danaiGo = null; danaiAct = null; danaiNextIdle = Infinity; danaiRoamAt = Infinity;
+    if (catDoor) catDoor = null;
+    // ---- song clock + current beat ----
+    if (bandTimeFn) { const v = bandTimeFn(); if (typeof v === 'number' && isFinite(v) && v >= 0) bandT = v; } else bandT += dt;
+    const beat = bandAt(bandT, bandMap);
+    bandBeat = beat;
+    const newBeat = beat.part !== bandLastPart || beat.i !== bandLastI;
+    if (newBeat) {
+      bandLastPart = beat.part; bandLastI = beat.i;
+      const d = Math.max(0.35, 1 - dt * 6);
+      if (beat.part === 'main') {
+        bandHit.kick = Math.max(bandHit.kick * d, beat.kick);
+        bandHit.snare = Math.max(bandHit.snare * d, beat.snare);
+        bandHit.hat = Math.max(bandHit.hat * 0.5, 0.3 + 0.55 * beat.hat + 0.25 * beat.loud);
+        // fills: a kick without a backbeat rolls round the toms; a quiet beat rides the cymbal
+        const fill = beat.snare < 0.3;
+        bandHit.tomR = fill && beat.kick > 0.35 ? 0.45 + 0.55 * beat.loud : Math.max(bandHit.tomR * 0.5, 0);
+        bandHit.tomL = fill && beat.kick > 0.35 ? (beat.i % 2 ? 0.45 + 0.55 * beat.loud : 0) : Math.max(bandHit.tomL * 0.6, 0);
+        bandHit.floor = fill && beat.kick > 0.5 && beat.i % 2 === 0 ? 0.5 + 0.5 * beat.loud : Math.max(bandHit.floor * 0.6, 0);
+        bandHit.ride = beat.snare < 0.42 ? 0.4 + 0.6 * beat.loud : Math.max(bandHit.ride * 0.3, 0.15 + 0.25 * beat.kick);
+        const big = beat.i >= BAND_SONG.heavyBeat && (beat.i - BAND_SONG.heavyBeat) % 8 === 0;
+        bandHit.crash = big ? 0.95 : bandHit.crash * 0.72;
+        bandHit.loud = beat.loud;
+        if (big) bandFlare = 1;
+      } else if (beat.part === 'intro') {
+        bandHit.hat = Math.max(bandHit.hat * 0.5, 0.25 + 0.5 * beat.strum);
+        bandHit.strum = beat.strum; bandHit.off = beat.off; bandHit.loud = beat.loud;
+      } else {
+        bandHit.strum = beat.strum; bandHit.loud = beat.loud;
+      }
+    }
+    const k8 = Math.exp(-dt * 8), k9 = Math.exp(-dt * 9), kh = Math.exp(-dt * 13);
+    bandHit.kick *= k8; bandHit.snare *= k9; bandHit.strum *= k8; bandHit.off *= Math.exp(-dt * 10);
+    bandHit.hat *= kh; bandHit.ride *= Math.exp(-dt * 4.5); bandHit.crash *= Math.exp(-dt * 2.1);
+    bandHit.tomR *= Math.exp(-dt * 10); bandHit.tomL *= Math.exp(-dt * 10); bandHit.floor *= Math.exp(-dt * 9);
+    bandFlare *= Math.exp(-dt * 2.4);
+    bandLift += (1 - bandLift) * Math.min(1, dt * 4);
+    // after the song the lights drop to a soft glow instead of the full party
+    bandParty += ((bandEnded ? 0.2 : 1) - bandParty) * Math.min(1, dt * (bandEnded ? 1.6 : 2.6));
+    const idle = bandEnded ? 1 : 0;
+
+    // groove: a pulse that peaks on every beat and fades through it; stronger on loud/emphasised beats
+    const pulse = Math.exp(-beat.ph * 3.4) * (beat.part === 'main' ? 0.45 + 0.55 * beat.loud : beat.part === 'intro' ? 0.25 + 0.35 * beat.strum : 0);
+    bandGroove += (pulse - bandGroove) * Math.min(1, dt * 20);
+    const g = bandGroove;
+    const ph = beat.ph, bAng = ph * Math.PI * 2;
+
+    // ---------------- Rin: Kuromi Strat ----------------
+    {
+      const rb = BAND_SPOT.rin;
+      const e = Math.min(1, dt * 7);
+      danai.group.position.x += (rb.x - danai.group.position.x) * e;
+      danai.group.position.z += (rb.z - danai.group.position.z) * e;
+      danai.group.position.y += (0 - danai.group.position.y) * e;
+      let dyr = rb.ry - danai.group.rotation.y; while (dyr > Math.PI) dyr -= Math.PI * 2; while (dyr < -Math.PI) dyr += Math.PI * 2;
+      danai.group.rotation.y += dyr * e;
+      // lean into the song, rock on the beat, little knee bounce on the big hits
+      const bw = danai.bodyWrap;
+      const lean = 0.07 + 0.05 * g + 0.03 * Math.sin(bAng + 0.6);
+      bw.rotation.x += (lean - bw.rotation.x) * Math.min(1, dt * 8);
+      const rock = (1 - idle * 0.7) * Math.sin(bAng * 0.5 + 0.4) * 0.075 + 0.03 * Math.sin(t * 1.7) + idle * 0.05 * Math.sin(t * 1.3 + 0.4);
+      bw.rotation.z += (rock - bw.rotation.z) * Math.min(1, dt * 8);
+      bw.rotation.y += (Math.sin(bAng * 0.5) * 0.12 - bw.rotation.y) * Math.min(1, dt * 6);
+      bw.position.y += (Math.abs(Math.sin(bAng * 0.5 + 0.4)) * 0.035 + g * 0.03 - bw.position.y) * Math.min(1, dt * 12);
+      danai.head.rotation.x += ((0.06 + 0.1 * g + 0.05 * Math.sin(bAng + 1)) - danai.head.rotation.x) * Math.min(1, dt * 9);
+      danai.head.rotation.z += (Math.sin(bAng * 0.5) * 0.08 - danai.head.rotation.z) * Math.min(1, dt * 8);
+      danai.head.rotation.y += ((0.1 + Math.sin(bAng * 0.5) * 0.1) - danai.head.rotation.y) * Math.min(1, dt * 8);
+      danai.legs.forEach((leg, i) => {
+        const tap = 0.2 * g * (i === 0 ? 1 : 0.5) * Math.abs(Math.sin(bAng * 0.5));
+        leg.rotation.x += ((0.03 + tap) - leg.rotation.x) * Math.min(1, dt * 14);
+        leg.rotation.z += ((i === 0 ? -0.07 : 0.07) - leg.rotation.z) * Math.min(1, dt * 8);
+      });
+      // arms: two-bone IK onto the guitar itself. The fretting hand rides the fretboard (slow slides up and
+      // down the neck plus a little vibrato), the strumming hand crosses the strings over the pickups —
+      // down toward the floor on the beat, back up between beats, with a bigger swing on accented strums.
+      const kA = Math.min(1, dt * 20);
+      const strumAmp = 0.02 + 0.042 * Math.min(1, Math.max(beat.strum, beat.off)) + 0.018 * g;
+      const swing = Math.cos(bAng);                               // +1 on the beat (down-stroke), -1 on the off-beat
+      const wantStrum = 0.035 - strumAmp * swing;
+      // her left hand frets up on the top half of the neck (guitar-local y ≈ 0.47…0.65 of the 0.24…0.87
+      // fretboard): it slides along with the chord changes and adds a little vibrato on the loud beats
+      const wantFret = 0.56 + 0.085 * Math.sin(bAng * 0.125 + 0.6) + 0.025 * Math.sin(bAng * 0.5);
+      bandFretY += (wantFret - bandFretY) * Math.min(1, dt * 5);
+      const vib = 0.005 * Math.sin(bAng * 2) * (0.35 + 0.65 * g);
+      // hand spots in the guitar's own space (y up the neck, +z out in front of the strings), then in bodyWrap
+      bandOnGuitar(0.0, bandFretY + vib, 0.075, bandTmpA);        // left hand: fingers wrapped round the upper neck
+      bandOnGuitar(0.0, wantStrum, 0.105 + 0.008 * g, bandTmpB);  // right hand: just over the strings, middle of the body
+      bandReach(danai.arms[1], bandTmpA.x, bandTmpA.y, bandTmpA.z, kA, danai.arms[1].reach);
+      bandReach(danai.arms[0], bandTmpB.x, bandTmpB.y, bandTmpB.z, kA, danai.arms[0].reach);
+      bandStrum = wantStrum;
+    }
+
+    // ---------------- Danny: drums ----------------
+    {
+      const dm = visitorRigs.danny.model;
+      const dp = BAND_SPOT.danny;
+      const e = Math.min(1, dt * 8);
+      dm.group.position.x += (dp.x - dm.group.position.x) * e;
+      dm.group.position.z += (dp.z - dm.group.position.z) * e;
+      dm.group.position.y = dp.y + g * 0.02 - bandHit.crash * 0.03;
+      dm.group.rotation.y += (0 - dm.group.rotation.y) * e;
+      // seated: thighs forward and knees apart round the kick drum
+      dm.legs.forEach((leg, i) => {
+        leg.rotation.x += ((-1.12 + 0.05 * Math.sin(bAng * 0.5 + i)) - leg.rotation.x) * Math.min(1, dt * 9);
+        leg.rotation.z += ((i === 0 ? -0.42 : 0.42) - leg.rotation.z) * Math.min(1, dt * 9);
+      });
+      dm.bodyWrap.rotation.x += ((0.17 + 0.06 * g + 0.05 * bandHit.crash) - dm.bodyWrap.rotation.x) * Math.min(1, dt * 9);
+      dm.bodyWrap.rotation.z += ((bandHit.kick * 0.05 * Math.sin(bAng) + bandHit.snare * 0.04 * Math.sin(bAng + 1.4)) - dm.bodyWrap.rotation.z) * Math.min(1, dt * 10);
+      dm.head.rotation.x += ((0.08 + 0.13 * g + 0.06 * Math.sin(bAng * 0.5)) - dm.head.rotation.x) * Math.min(1, dt * 14);
+      dm.head.rotation.z += (Math.sin(bAng * 0.5 + 0.3) * 0.07 - dm.head.rotation.z) * Math.min(1, dt * 10);
+      // which drums is each hand hitting right now?
+      let rt = BAND_DRUM.hats, rAmp = 0.2, rHit = bandHit.hat;
+      if (beat.part === 'main') {
+        if (bandHit.crash > 0.45) { rt = BAND_DRUM.crash; rAmp = 0.3; rHit = bandHit.crash; }
+        else if (bandHit.tomR > 0.3) { rt = BAND_DRUM.tomR; rAmp = 0.24; rHit = bandHit.tomR; }
+        else if (bandHit.snare >= 0.42) { rt = BAND_DRUM.snare; rAmp = 0.28; rHit = bandHit.snare; }
+      } else if (beat.part === 'outro' || beat.part === 'lull') { rt = BAND_DRUM.restR; rAmp = 0.04; rHit = 0; }
+      let lt = BAND_DRUM.ride, lAmp = 0.2, lHit = bandHit.ride;
+      if (beat.part === 'main') {
+        if (bandHit.crash > 0.6) { lt = BAND_DRUM.crash; lAmp = 0.28; lHit = bandHit.crash; }
+        else if (bandHit.floor > 0.35) { lt = BAND_DRUM.floor; lAmp = 0.22; lHit = bandHit.floor; }
+        else if (bandHit.tomL > 0.35) { lt = BAND_DRUM.tomL; lAmp = 0.22; lHit = bandHit.tomL; }
+      } else { lt = BAND_DRUM.restL; lAmp = 0.04; lHit = 0; }
+      const kD = Math.min(1, dt * 24);
+      const upR = 0.3 + 0.7 * (1 - Math.min(1, rHit)), upL = 0.3 + 0.7 * (1 - Math.min(1, lHit));
+      // the drum spots are in Danny's own space; his torso leans and bobs, so bring them into bodyWrap
+      // space (inverse of the bodyWrap matrix) before the IK aims the arms — the sticks land on the drums.
+      dm.bodyWrap.updateMatrix(); bandInvM.copy(dm.bodyWrap.matrix).invert();
+      const A0 = dm.arms[0];
+      bandTmpA.set(rt[0], rt[1] + rAmp * upR, rt[2] - rAmp * 0.55 * upR).applyMatrix4(bandInvM);
+      bandReach(A0, bandTmpA.x, bandTmpA.y, bandTmpA.z, kD, A0.reach);
+      const A1 = dm.arms[1];
+      bandTmpB.set(lt[0], lt[1] + lAmp * upL, lt[2] - lAmp * 0.55 * upL).applyMatrix4(bandInvM);
+      bandReach(A1, bandTmpB.x, bandTmpB.y, bandTmpB.z, kD, A1.reach);
+    }
+
+    // ---------------- Noya: dancing out front ----------------
+    {
+      const nm = visitorRigs.noya.model;
+      // ---- move schedule: a fresh dance move every 8 beats once the full band kicks in ----
+      //      0 sway & wave · 1 sky point · 2 overhead clap & jumps · 3 twirl · 4 side kicks & pump · 5 disco point
+      const hb = BAND_SONG.heavyBeat;
+      const bar = beat.part === 'main' && beat.i >= hb ? Math.floor((beat.i - hb) / 8) : -1;
+      if (bar !== bandNoyaBar) {
+        bandNoyaBar = bar;
+        bandNoyaMove = bar < 0 ? 0 : ((bar % 6) + 6) % 6;
+      }
+      // intro (bar -1) and the after-show pose (idle) each have their own routine; once a new bar starts
+      // bandNoyaMove changes and the pose eases over to the new move
+      const mv = idle ? -1 : (bar >= 0 ? bandNoyaMove : 0);
+      // shared waves
+      const sw8 = Math.sin(bAng * 0.125 + 0.5);      // one slow swing per bar (8 beats)
+      const sw4 = Math.sin(bAng * 0.25 + 0.3);       // one swing per 4 beats
+      const sw2 = Math.sin(bAng * 0.5);              // one swing per 2 beats
+      const sw1 = Math.sin(bAng + 0.5);              // one swing per beat
+      const bhop = Math.abs(Math.sin(ph * Math.PI)); // 0 on the beat, 1 on the half-beat
+      // targets for this frame (filled per move, then eased into the rig so moves blend)
+      let tx = BAND_SPOT.noya.x, tz = BAND_SPOT.noya.z - 0.05, yawO = 0, hopAmp = 0.05 + 0.04 * g, hopHi = 0;
+      let leanZ = 0, leanX = 0.04 + 0.07 * g, headZ = 0, headX = -0.06 + 0.06 * sw2, headY = 0;
+      let flare = 0.06 * g;
+      // arms as [arm.x, arm.z, fore.x] — index 0 is her right (-x side), 1 her left (+x side)
+      const t0 = [-0.35, -0.25, -0.3], t1 = [-0.35, 0.25, -0.3];
+      let lx0 = -0.05 * bhop, lz0 = -0.09, lx1 = -0.05 * bhop, lz1 = 0.09;   // leg targets (x = kick forward, z = out to the side)
+      let spinTo = null;
+      const spinRest = Math.round(bandNoyaSpin / (Math.PI * 4)) * Math.PI * 4;   // nearest full twin-twirl rest angle
+      if (mv === -1) {
+        // after the show: one arm high in a proud wave, the other on her hip, swaying gently
+        const wv = Math.sin(t * 3.2);
+        tx = BAND_SPOT.noya.x + 0.12 * Math.sin(t * 0.8); tz = BAND_SPOT.noya.z - 0.08; yawO = 0.15 * Math.sin(t * 0.8);
+        hopAmp = 0; leanX = 0.03 + 0.03 * Math.sin(t * 1.3); leanZ = 0.07 * Math.sin(t * 0.9);
+        headZ = 0.08 * Math.sin(t * 0.9); headX = -0.04; headY = 0.18 * Math.sin(t * 0.8);
+        t1[0] = -2.35 + 0.14 * wv; t1[1] = 0.42 + 0.28 * wv; t1[2] = -0.22 - 0.2 * wv;
+        t0[0] = -0.3; t0[1] = -0.6; t0[2] = -1.25;
+        spinTo = spinRest;
+      } else if (mv === 0) {
+        // 0 · sway & wave: step side to side, one arm high and waving, the other out low
+        const wv = Math.sin(bAng * 0.5 + 0.4);
+        tx = BAND_SPOT.noya.x + sw8 * 0.34; tz = BAND_SPOT.noya.z - 0.06 + 0.1 * Math.sin(bAng * 0.125 + 1.6);
+        yawO = sw8 * 0.42;
+        hopAmp = 0.045 + 0.05 * g + 0.04 * bandHit.loud * g;
+        leanZ = 0.13 * sw8 + 0.03 * Math.sin(t * 6); leanX = 0.04 + 0.06 * g;
+        headZ = 0.15 * sw8; headX = -0.06 + 0.05 * Math.sin(bAng * 0.25); headY = 0.24 * sw8;
+        t1[0] = -2.5 - 0.2 * g; t1[1] = 0.42 + 0.34 * wv; t1[2] = -0.25 + 0.32 * wv;
+        t0[0] = -0.45 - 0.2 * g; t0[1] = -1.05 - 0.12 * bandHit.loud; t0[2] = -0.32 + 0.2 * Math.sin(bAng + 1);
+        lx0 = -0.07 * bhop; lx1 = -0.07 * bhop; lz0 = -0.09 - 0.1 * sw8; lz1 = 0.09 - 0.1 * sw8;
+        spinTo = spinRest;
+      } else if (mv === 1) {
+        // 1 · sky point: point up at the sky with one arm, the other hand on the hip, then swap
+        const up1 = 0.5 + 0.5 * sw2, up0 = 1 - up1;
+        const pt = Math.sin(t * 10);
+        t1[0] = -1.0 - 1.72 * up1; t1[1] = 0.88 - 0.6 * up1 + 0.08 * pt * up1; t1[2] = -1.12 + 0.98 * up1;
+        t0[0] = -1.0 - 1.72 * up0; t0[1] = -(0.88 - 0.6 * up0 + 0.08 * pt * up0); t0[2] = -1.12 + 0.98 * up0;
+        tx = BAND_SPOT.noya.x + 0.12 * sw2; tz = BAND_SPOT.noya.z - 0.05 + 0.05 * sw1;
+        yawO = 0.34 * sw2;
+        hopAmp = 0.035 + 0.055 * g + 0.05 * bandHit.loud * g;
+        leanZ = 0.06 * sw2; leanX = 0.02 + 0.05 * g;
+        headZ = 0.08 * sw2; headX = -0.2 + 0.04 * g; headY = 0.16 * sw2;
+        lx0 = -0.3 * Math.max(0, sw2) - 0.06 * bhop; lx1 = -0.3 * Math.max(0, -sw2) - 0.06 * bhop;
+        spinTo = spinRest;
+      } else if (mv === 2) {
+        // 2 · overhead clap & jumps: both arms up high, clapping on the beat, big hops on loud beats
+        const clap = Math.abs(Math.sin(bAng)) * (0.55 + 0.45 * g);
+        t0[0] = -2.72 + 0.08 * clap; t0[1] = -(0.24 + 0.32 * clap); t0[2] = -0.22 - 0.36 * clap;
+        t1[0] = -2.72 + 0.08 * clap; t1[1] = 0.24 + 0.32 * clap; t1[2] = -0.22 - 0.36 * clap;
+        tx = BAND_SPOT.noya.x + 0.1 * sw8; tz = BAND_SPOT.noya.z - 0.16;
+        yawO = 0.12 * sw4;
+        hopAmp = 0.06 + 0.1 * g + 0.09 * bandHit.loud * g;
+        leanZ = 0.04 * sw8; leanX = 0.01 + 0.07 * g;
+        headZ = 0.06 * sw2; headX = -0.14 - 0.06 * g; headY = 0.06 * sw4;
+        lx0 = -0.18 * bhop; lx1 = -0.18 * bhop; lz0 = -0.12 - 0.08 * bhop; lz1 = 0.12 + 0.08 * bhop;
+        flare = 0.12 * bhop + 0.06 * g;
+        spinTo = spinRest;
+      } else if (mv === 3) {
+        // 3 · twirl: two full spins across the bar with her arms out wide; the skirt flares as she turns
+        const sb = beat.i - hb - bar * 8 + ph;                    // 0..8 through the bar
+        const turns = 2;
+        spinTo = Math.round(bandNoyaSpin / (Math.PI * 2 * turns)) * Math.PI * 2 * turns + (sb / 8) * Math.PI * 2 * turns;
+        t0[0] = -0.18; t0[1] = -1.28 - 0.1 * g; t0[2] = -0.12 + 0.08 * sw1;
+        t1[0] = -0.18; t1[1] = 1.28 + 0.1 * g; t1[2] = -0.12 - 0.08 * sw1;
+        tx = BAND_SPOT.noya.x + 0.16 * Math.sin(sb * 0.42); tz = BAND_SPOT.noya.z - 0.08 + 0.07 * sw4;
+        yawO = 0.1 * Math.sin(sb * 0.8);
+        hopAmp = 0.035 + 0.055 * g + 0.04 * bandHit.loud * g;
+        leanZ = 0.1 * Math.sin(sb * 0.8); leanX = 0.02 + 0.04 * g;
+        headZ = 0.12 * Math.sin(sb * 0.8); headX = -0.04; headY = 0.1 * Math.sin(sb * 0.8 + 1);
+        lx0 = -0.1 * sw4; lx1 = 0.1 * sw4; lz0 = -0.1; lz1 = 0.1;
+        flare = 0.34;
+        hopHi = 0.03;
+      } else if (mv === 4) {
+        // 4 · side kicks & pump: alternate side kicks with both arms pumping up and down
+        const kw = Math.sin(bAng + 0.5 + Math.PI);               // +1 → left leg kicks, -1 → right leg
+        const pump = 0.5 + 0.5 * Math.cos(bAng);
+        t0[0] = -0.6 - 0.7 * pump; t0[1] = -0.42 - 0.3 * pump; t0[2] = -1.45 + 0.85 * pump;
+        t1[0] = -0.6 - 0.7 * pump; t1[1] = 0.42 + 0.3 * pump; t1[2] = -1.45 + 0.85 * pump;
+        tx = BAND_SPOT.noya.x - 0.26 * kw; tz = BAND_SPOT.noya.z - 0.06;
+        yawO = 0.2 * kw;
+        hopAmp = 0.03 + 0.05 * g + 0.04 * bandHit.loud * g;
+        leanZ = -0.15 * kw; leanX = 0.03 + 0.05 * g;
+        headZ = -0.1 * kw; headX = -0.05; headY = 0.2 * kw;
+        const out1 = Math.max(0, kw), out0 = Math.max(0, -kw);
+        lx0 = -0.05 * bhop; lx1 = -0.05 * bhop;
+        lz0 = -(0.08 + 0.62 * out0); lz1 = 0.08 + 0.62 * out1;
+        flare = 0.16 * Math.max(out0, out1) + 0.06 * g;
+        spinTo = spinRest;
+      } else {
+        // 5 · disco point: one arm points high, the other low, swapping every beat, hips swinging
+        const d = sw2 >= 0 ? Math.pow(Math.abs(sw2), 0.6) : -Math.pow(Math.abs(sw2), 0.6);   // -1..1
+        const w1 = 0.5 + 0.5 * d, w0 = 1 - w1;
+        t1[0] = -2.3 * w1 - 0.3 * (1 - w1); t1[1] = 0.92 * w1 + 0.18 * (1 - w1); t1[2] = -0.14 - 0.5 * (1 - w1);
+        t0[0] = -2.3 * w0 - 0.3 * (1 - w0); t0[1] = -(0.92 * w0 + 0.18 * (1 - w0)); t0[2] = -0.14 - 0.5 * (1 - w0);
+        tx = BAND_SPOT.noya.x + 0.28 * sw8; tz = BAND_SPOT.noya.z - 0.05 + 0.1 * sw4;
+        yawO = 0.3 * d;
+        hopAmp = 0.03 + 0.055 * g + 0.04 * bandHit.loud * g;
+        leanZ = 0.14 * d; leanX = 0.03 + 0.05 * g;
+        headZ = 0.08 * d; headX = -0.1 - 0.06 * Math.abs(d); headY = 0.24 * d;
+        lx0 = -0.05 * bhop; lx1 = -0.05 * bhop; lz0 = -0.08 - 0.06 * Math.max(0, -d); lz1 = 0.08 + 0.06 * Math.max(0, d);
+        spinTo = spinRest;
+      }
+      // twirl: ease the angle along the path (never the short way round)
+      if (spinTo !== null) bandNoyaSpin += (spinTo - bandNoyaSpin) * Math.min(1, dt * 6);
+      // ease position, facing and body channels so each new move blends in smoothly
+      const e = Math.min(1, dt * 5), k9 = Math.min(1, dt * 9), kA = Math.min(1, dt * 11);
+      bandNoyaPos.x += (tx - bandNoyaPos.x) * e; bandNoyaPos.z += (tz - bandNoyaPos.z) * e;
+      bandNoyaYaw += ((BAND_SPOT.noya.ry + yawO) - bandNoyaYaw) * Math.min(1, dt * 6);
+      nm.group.position.set(bandNoyaPos.x, 0, bandNoyaPos.z);
+      nm.group.rotation.y = bandNoyaYaw + bandNoyaSpin;
+      // hop on the beat (plus any extra lift the move wants)
+      const hop = bhop * hopAmp + hopHi * Math.max(0, Math.sin(ph * Math.PI)) * (1 - idle);
+      nm.group.position.y = hop;
+      const bw = nm.bodyWrap;
+      // undo any previous frame's spin on the bodyWrap: only the group turns
+      bw.rotation.z += (leanZ - bw.rotation.z) * k9;
+      bw.rotation.x += (leanX - bw.rotation.x) * k9;
+      bw.rotation.y += (0 - bw.rotation.y) * k9;
+      bw.position.y += (0 - bw.position.y) * k9;
+      nm.head.rotation.z += (headZ - nm.head.rotation.z) * k9;
+      nm.head.rotation.x += (headX - nm.head.rotation.x) * k9;
+      nm.head.rotation.y += (headY - nm.head.rotation.y) * Math.min(1, dt * 8);
+      // legs: kicks, hops and tiptoe steps (leg 0 = her right, leg 1 = her left)
+      nm.legs.forEach((leg, i) => {
+        const wantX = i === 0 ? lx0 : lx1, wantZ = i === 0 ? lz0 : lz1;
+        leg.rotation.x += (wantX - leg.rotation.x) * Math.min(1, dt * 14);
+        leg.rotation.z += (wantZ - leg.rotation.z) * Math.min(1, dt * 12);
+      });
+      // arms
+      const a0 = nm.arms[0], a1 = nm.arms[1];
+      a0.arm.rotation.x += (t0[0] - a0.arm.rotation.x) * kA;
+      a0.arm.rotation.z += (t0[1] - a0.arm.rotation.z) * kA;
+      a0.fore.rotation.x += (t0[2] - a0.fore.rotation.x) * kA;
+      a1.arm.rotation.x += (t1[0] - a1.arm.rotation.x) * kA;
+      a1.arm.rotation.z += (t1[1] - a1.arm.rotation.z) * kA;
+      a1.fore.rotation.x += (t1[2] - a1.fore.rotation.x) * kA;
+      // her skirt, hood tips and belt charms swing with the dance
+      if (nm.skirt) {
+        nm.skirt.rotation.z += ((0.26 * leanZ - 0.1 * Math.sin(bAng)) - nm.skirt.rotation.z) * Math.min(1, dt * 12);
+        nm.skirt.rotation.x += ((flare + 0.08 * Math.max(0, Math.cos(bAng * 0.5))) - nm.skirt.rotation.x) * Math.min(1, dt * 12);
+      }
+      if (nm.hoodTips) nm.hoodTips.forEach((tip, i) => {
+        const s = i === 0 ? -1 : 1;
+        tip.rotation.z = -s * 0.78 + Math.sin(bAng * 0.5 + i * 1.7) * 0.22 + 0.1 * g * s + 0.25 * leanZ;
+        tip.rotation.x = -0.12 + Math.cos(bAng + i * 1.3) * 0.14 + hop * 2.2;
+      });
+      if (nm.charms) nm.charms.forEach((c, i) => {
+        c.rotation.z = Math.sin(bAng * 0.5 + i * 1.4) * 0.35 + Math.sin(t * 5 + i) * 0.1 + 0.3 * leanZ;
+        c.rotation.x = -0.25 + Math.sin(bAng + i * 0.8) * 0.25 + Math.abs(Math.sin(ph * Math.PI)) * 0.3;
+      });
+    }
+
+    // ---------------- Mochi + the pets on the side stage ----------------
+    {
+      // every bar line once the full band is in comes with a big crash: that's when Mochi adds a twirl
+      const hbC = BAND_SONG.heavyBeat;
+      const cbar = beat.part === 'main' && beat.i >= hbC ? Math.floor((beat.i - hbC) / 8) : -1;
+      if (cbar !== bandCatBar) {
+        bandCatBar = cbar;
+        if (cbar >= 0 && !idle) bandCatTwirlTo += Math.PI * 2;
+      }
+      bandCatTwirl += (bandCatTwirlTo - bandCatTwirl) * Math.min(1, dt * 4.2);
+      const live = 1 - idle;
+      const cp = BAND_SPOT.cat;
+      if (cat.group.visible && !catCarried) {
+        const e = Math.min(1, dt * 6);
+        // Mochi keeps to his own corner of the rug: a little side sway, a hop on every beat and a twirl per bar
+        const cx = cp.x + Math.sin(bAng * 0.25 + 0.9) * 0.045, cz = cp.z + Math.sin(bAng * 0.5 + 0.3) * 0.03;
+        cat.group.position.x += (cx - cat.group.position.x) * e;
+        cat.group.position.z += (cz - cat.group.position.z) * e;
+        const mhop = Math.abs(Math.sin(ph * Math.PI + 0.35));
+        cat.group.position.y = mhop * (0.035 + 0.075 * g + 0.05 * bandHit.loud * g) * live;
+        cat.group.rotation.y = cp.ry + 0.22 * Math.sin(bAng * 0.25 + 0.5) + bandCatTwirl;
+        cat.group.rotation.z = 0.06 * Math.sin(bAng * 0.5 + 0.8) * (0.4 + 0.6 * g) * live;
+        catTarget.set(cx, 0, cz);
+        catPose = 'happy'; poseUntil = Infinity;
+        catBiz = null; catCall = null; followDanai = false; catDoor = null;
+        // dance with the rig itself: a nodding head, a tilt on the beat and a lively tail swish
+        if (cat.head) {
+          cat.head.rotation.x = -0.1 + 0.15 * Math.sin(bAng * 0.5 + 0.4) * (0.5 + 0.5 * g) - 0.1 * mhop * g * live;
+          cat.head.rotation.y = 0.3 * Math.sin(bAng * 0.25 + 0.8);
+          cat.head.rotation.z = 0.12 + 0.14 * Math.sin(bAng + 0.5) * (0.4 + 0.6 * g);
+        }
+        if (cat.tail) cat.tail.rotation.x = 0.82 + 0.14 * Math.sin(bAng * 0.5 + 0.2);
+        if (cat.tailSegs) cat.tailSegs.forEach((seg, i) => {
+          seg.rotation.y = Math.sin(bAng + i * 0.6) * (0.24 + 0.16 * g) * (i === 0 ? 0.6 : 1);
+          seg.rotation.x = -0.12 + 0.08 * Math.sin(bAng + i * 0.5);
+        });
+      }
+      if (dyn) {
+        // the animal crew: two rows, each pet with its own dance and never straying more than a few centimetres
+        // from its own spot on the rug, so neighbours can never bump or clip into each other
+        for (let i = 0; i < dyn.pets.length; i++) {
+          const P = dyn.pets[i], pet = P.pet, gp = pet.group;
+          const sd = bandPetSeed[i] ?? i * 1.7;
+          const hp = Math.abs(Math.sin(ph * Math.PI + 0.3 + i * 0.28));      // on the beat, slightly staggered
+          const hopBase = P.kind === 'calico' ? 0.095 : P.kind === 'cheetah' ? 0.06 : 0.075;
+          const hop = hopBase * hp * (0.3 + 0.7 * g + 0.45 * bandHit.loud * g) * live;
+          gp.position.x = P.x + Math.sin(bAng * 0.25 + sd) * 0.045;
+          gp.position.z = P.z + Math.sin(bAng * 0.5 + sd * 1.6) * 0.03;
+          gp.position.y = hop;
+          gp.rotation.y = P.ry + Math.sin(bAng * 0.25 + sd + 0.7) * 0.26 * (0.5 + 0.5 * g) + 0.14 * Math.sin(bAng + sd) * g * live;
+          gp.rotation.z = Math.sin(bAng * 0.5 + sd) * 0.085 * g * live;
+          gp.rotation.x = P.kind === 'calico' ? 0 : -0.1 * hp * g * live;
+          // squash & stretch on the hop
+          const st = hp * (0.05 + 0.09 * g) * live;
+          gp.scale.set(1 - st * 0.45, 1 + st, 1 - st * 0.45);
+          const legs = pet.legs || [], head = pet.head, tail = pet.tail;
+          if (P.kind === 'calico') {
+            // Peggy the calico: dainty paw taps and head tilts, tail held high and swishing on the beat
+            if (head) {
+              head.rotation.z = 0.16 * Math.sin(bAng * 0.5 + 0.6) * g + 0.06 * Math.sin(bAng + sd);
+              head.rotation.x = -0.05 + 0.1 * Math.sin(bAng + sd) * g * live;
+              head.rotation.y = 0.3 * Math.sin(bAng * 0.25 + sd);
+            }
+            if (tail) { tail.rotation.z = Math.sin(bAng + 0.3) * (0.42 + 0.3 * g); tail.rotation.x = 0.12 * Math.sin(bAng * 0.5) * g; }
+            if (legs.length >= 4) {
+              legs[1].rotation.x = -0.38 * Math.max(0, Math.sin(bAng)) * (0.4 + 0.6 * g) * live;
+              legs[3].rotation.x = -0.38 * Math.max(0, Math.sin(bAng + Math.PI)) * (0.4 + 0.6 * g) * live;
+            }
+          } else if (P.kind === 'cheetah') {
+            // Zippy the cheetah: alternating front-paw pumps, big sweeping tail and wiggling ears
+            if (head) {
+              head.rotation.z = 0.16 * Math.sin(bAng + 0.5) * (0.4 + 0.6 * g);
+              head.rotation.x = -0.06 - 0.13 * Math.sin(bAng * 0.5 + 0.3) * g * live;
+              head.rotation.y = 0.26 * Math.sin(bAng * 0.25 + 0.8);
+            }
+            if (tail) { tail.rotation.y = Math.sin(bAng * 0.5 + 1.1) * (0.42 + 0.24 * g); tail.rotation.x = -0.22 + 0.2 * hp * live; }
+            if (pet.ears) pet.ears.forEach((ear, k) => {
+              const s = k ? 1 : -1;
+              ear.rotation.z = -s * (0.4 + 0.11 * Math.sin(bAng + k * 1.6) * g + 0.08 * hp * live);
+            });
+            if (legs.length >= 4) {
+              legs[1].rotation.x = -0.45 * Math.max(0, Math.sin(bAng + 0.9)) * (0.45 + 0.55 * g) * live;
+              legs[3].rotation.x = -0.45 * Math.max(0, Math.sin(bAng + 0.9 + Math.PI)) * (0.45 + 0.55 * g) * live;
+              legs[0].rotation.x = legs[2].rotation.x = 0.14 * hp * live;
+            }
+          } else {
+            // Biscuit the husky: bouncy head bob, fast tail wag and both front paws pumping on the beat
+            if (head) {
+              head.rotation.x = -0.04 + 0.18 * Math.sin(bAng + 0.6) * (0.35 + 0.65 * g) * live - 0.09 * hp * live;
+              head.rotation.z = 0.13 * Math.sin(bAng * 0.5 + 0.2) * g;
+              head.rotation.y = 0.3 * Math.sin(bAng * 0.25 + 1.2);
+            }
+            if (tail) { tail.rotation.z = Math.sin(bAng * 2 + sd) * (0.34 + 0.3 * g); tail.rotation.x = Math.sin(bAng + 0.4) * 0.16 * g * live; }
+            if (legs.length >= 4) {
+              legs[1].rotation.x = legs[3].rotation.x = -0.36 * hp * (0.4 + 0.6 * g) * live;
+              legs[0].rotation.x = legs[2].rotation.x = 0.16 * hp * live;
+            }
+          }
+          pet.hopUntil = 0;
+        }
+        // the ring and the rug glow with the beat
+        dyn.animalRing.material.emissiveIntensity = 0.3 + 0.7 * g + 0.3 * bandHit.kick;
+        dyn.animalRug.material.emissiveIntensity = 0.1 + 0.3 * g;
+      }
+    }
+
+    // ---------------- party lights, mirror ball, drum kit shimmy ----------------
+    if (dyn) {
+      const P = bandParty;
+      dyn.on = P;
+      // spot heads sweep the room in time; lenses and beams pulse with the groove
+      const sweep = bAng * 0.25;
+      for (let i = 0; i < dyn.party.length; i++) {
+        const p = dyn.party[i];
+        const ph2 = sweep + i * 2.094;
+        p.head.rotation.y = Math.sin(ph2) * 0.75 + Math.sin(t * 0.7 + i) * 0.15;
+        p.head.rotation.x = 0.35 + Math.sin(ph2 * 1.0 + 1.1) * 0.28 + 0.1 * g;
+        p.head.rotation.z = Math.sin(ph2 * 0.5 + i) * 0.12;
+        p.lensMat.emissiveIntensity = P * (1.5 + 2.2 * g + 1.5 * bandHit.kick);
+        p.spot.intensity = P * (16 + 26 * g + 22 * bandHit.kick + 26 * bandFlare * (i === 1 ? 1 : 0.6));
+        // aim the actual light with the head: each beam sweeps across the dance floor
+        const tx = Math.sin(ph2) * 2.6 + 0.5, tz = 1.2 + Math.cos(ph2 * 0.5 + i * 1.3) * 1.7;
+        p.spot.target.position.set(tx, 0.3, tz);
+      }
+      dyn.washA.intensity = P * (4 + 8 * g + 5 * bandHit.kick);
+      dyn.washB.intensity = P * (4 + 8 * g + 5 * bandHit.snare);
+      dyn.ballLight.intensity = P * (3 + 6 * g + 6 * bandFlare);
+      // mirror ball: speeds up when the band kicks in, little extra spin on accents
+      bandSpin += dt * P * (0.7 + 0.5 * bandGroove + 0.9 * bandHit.kick);
+      dyn.ballG.rotation.y = bandSpin;
+      dyn.ballG.position.y = 3.62 + Math.sin(t * 1.3) * 0.02;
+      // riser LEDs chase round in time with the beat
+      for (let i = 0; i < dyn.riserLights.length; i++) {
+        const m = dyn.riserLights[i];
+        const w = 0.5 + 0.5 * Math.sin(bAng * 0.5 - i * 0.9);
+        m.emissiveIntensity = 0.25 + P * (0.5 + 2.6 * w * (0.35 + 0.65 * Math.max(g, bandHit.kick)));
+      }
+      // the kit plays itself: kick head thumps, snare head twitches, cymbals bob and tilt
+      const K = dyn.kit;
+      K.kickHead.scale.set(1 + bandHit.kick * 0.035, 1 + bandHit.kick * 0.035, 1);
+      K.snareHead.rotation.x = -bandHit.snare * 0.05;
+      K.hhTop.position.y = 0.925 + bandHit.hat * 0.028;
+      K.crash.rotation.x = 0.1 + bandHit.crash * 0.22 * Math.sin(t * 18);
+      K.crash.rotation.z = 0.24 + bandHit.crash * 0.1;
+      K.ride.rotation.x = 0.08 + bandHit.ride * 0.09 * Math.sin(t * 15 + 1);
+      K.ride.rotation.z = -0.18 - bandHit.ride * 0.07;
+      // the amp's grille cloth doesn't move, but the mirror ball light catches the guitar on its stand
+    }
+  }
+
   /* ----- Rin's shower mode -----
      While she is under the spray her everyday outfit (skirt, top, cardigan, neck bow, sleeves and
      footwear) is swapped for a modest pastel shower set, wrapped in a frothy censor cloud, and a
@@ -8746,10 +9955,15 @@ export function createDiorama(canvas) {
     });
   }
 
+  /* Phase for the outside view and lighting: the Secret Room (the Rin and Friends concert room) is always a
+     night-time venue, whatever the real clock says — the clock itself keeps running for everything else. */
+  function outsidePhase() { return currentRoom === 'music' ? 'night' : phase; }
+
   function applyPhase() {
-    const isNight = phase === 'night';
-    const isDusk = phase === 'dusk';
-    const isDawn = phase === 'dawn';
+    const ph0 = outsidePhase();
+    const isNight = ph0 === 'night';
+    const isDusk = ph0 === 'dusk';
+    const isDawn = ph0 === 'dawn';
     // the sun travels across the room: soft gold in the morning, warm across noon,
     // low and amber at dusk, cool blue moonlight at night
     sun.intensity = isNight ? 0.28 : isDusk ? 1.6 : isDawn ? 1.35 : 2.45;
@@ -8769,7 +9983,7 @@ export function createDiorama(canvas) {
       const dyn = roomData.dynamics;
       const sky = dyn.shell.userData.sky;
       if (sky) {
-        const tex = skyTexture(phase);
+        const tex = skyTexture(ph0);
         sky.map = tex; sky.emissiveMap = tex;
         sky.emissiveIntensity = isNight ? 0.75 : isDusk ? 1.05 : 0.95;
         sky.needsUpdate = true;
@@ -8810,6 +10024,7 @@ export function createDiorama(canvas) {
     else if (roomName === 'kitchen') roomData = buildKitchen(state, owned);
     else if (roomName === 'bedroom') roomData = buildBedroom(state, owned);
     else if (roomName === 'bathroom') roomData = buildBathroom(state, owned);
+    else if (roomName === 'music') roomData = buildSecretRoom(state, owned);
     else roomData = buildLiving(state, owned);
     roomHolder.add(roomData.group);
     if (roomName === 'living') applyParkGifts();
@@ -8820,6 +10035,7 @@ export function createDiorama(canvas) {
     else if (roomName === 'kitchen') { camRoom.set(7.2, 9.0, 10.9); camHome.set(0, 0.55, -0.5); }
     else if (roomName === 'bedroom') { camRoom.set(8.2, 9.4, 10.3); camHome.set(0, 0.65, -0.7); }
     else if (roomName === 'bathroom') { camRoom.set(7.4, 9.1, 10.6); camHome.set(0, 0.55, -0.45); }
+    else if (roomName === 'music') { camRoom.set(8.0, 9.6, 10.9); camHome.set(0.3, 0.75, -0.7); }
     else { camRoom.set(7.7, 9.3, 10.6); camHome.set(0, 0.5, -0.35); }
     // fresh starting spots in the new room
     const spots = {
@@ -8828,6 +10044,7 @@ export function createDiorama(canvas) {
       bedroom: { cat: [-1.0, 1.4], danai: [-3.0, 1.0] },
       bathroom: { cat: [-0.5, 1.5], danai: [0.4, 1.9] },
       park: { cat: [1.4, 1.1], danai: [0.35, 1.65] },
+      music: { cat: [3.7, 0.46], danai: [-1.55, -0.45] },
     }[roomName];
     catSeq++;
     catHome.set(spots.cat[0], spots.cat[1]);
@@ -8842,13 +10059,13 @@ export function createDiorama(canvas) {
     cat.group.visible = opts.catHere !== false;
     catDoor = null;
     catIdleNext = nowT + 4200 + Math.random() * 3000;
-    cat.group.rotation.y = fromCat ? Math.PI / 2 : roomName === 'kitchen' ? Math.PI : roomName === 'bedroom' ? 0.6 : roomName === 'bathroom' ? 0.35 : 0.25;
+    cat.group.rotation.y = fromCat ? Math.PI / 2 : roomName === 'kitchen' ? Math.PI : roomName === 'bedroom' ? 0.6 : roomName === 'bathroom' ? 0.35 : roomName === 'music' ? 0.2 : 0.25;
     catPose = 'idle'; poseUntil = 0;
     catBiz = null; catLastLitter = nowT - 4000; catCall = null; followDanai = false; litterMade = 0;
     danai.group.visible = true;
     danai.group.position.set(fromDoor ? DOOR_SPOT.x : spots.danai[0], 0, fromDoor ? DOOR_SPOT.z : spots.danai[1]);
     danai.group.position.y = 0;
-    danai.group.rotation.y = fromDoor ? Math.PI / 2 : roomName === 'kitchen' ? -0.5 : roomName === 'bedroom' ? 0.6 : roomName === 'bathroom' ? 0.1 : 0.4;
+    danai.group.rotation.y = fromDoor ? Math.PI / 2 : roomName === 'kitchen' ? -0.5 : roomName === 'bedroom' ? 0.6 : roomName === 'bathroom' ? 0.1 : roomName === 'music' ? 0.32 : 0.4;
     danaiAct = null; danaiLook = null; danaiLastIdle = ''; danaiGo = null;
     setDanaiShowerState(false, false);       // always step out of shower mode on a room change
     destRing.visible = false;
@@ -8891,6 +10108,13 @@ export function createDiorama(canvas) {
         if (!rig.model.group.visible && rig.pet) rig.pet.group.visible = false;
         if (!rig.model.group.visible) resetPetPlay(rig);
       }
+    }
+    // the band stays on stage if the room is rebuilt mid-song (or after the song, waiting for Exit)
+    if (roomName === 'music' && bandOn) {
+      const bd = roomData && roomData.dynamics && roomData.dynamics.band;
+      if (bd && bd.showGuitar) bd.showGuitar.visible = false;
+      bandPlaceCast();
+      if (cat.group.visible) { catPose = 'happy'; poseUntil = Infinity; }
     }
     syncBowls(state);
     syncLitter(state);
@@ -9792,6 +11016,27 @@ export function createDiorama(canvas) {
     parkPet() { return parkPet(); },
     parkTalk(ms) { return parkTalk(ms); },
     parkState() { return parkState(); },
+    /* ---- Secret Room band: start the performance, let it finish after the song, stop on Exit / leaving ---- */
+    bandStart(opts) { return bandStart(opts || {}); },
+    bandEnd() { return bandEnd(); },
+    bandStop() { return bandStop(); },
+    bandStatus() {
+      const err = (a) => (a && a.reach && a.reach.t ? {
+        solved: +a.reach.solved.toFixed(4), gap: +a.reach.gap.toFixed(4), world: bandHandGap(a), elbow: bandElbowBody(a), dist: +a.reach.dist.toFixed(3),
+        t: a.reach.t.map((v) => +v.toFixed(3)),
+      } : null);
+      const dm = visitorRigs.danny.model;
+      const pets = ((roomData && roomData.dynamics && roomData.dynamics.band && roomData.dynamics.band.pets) || []).map((p) => ({
+        kind: p.kind, x: +p.pet.group.position.x.toFixed(3), z: +p.pet.group.position.z.toFixed(3), y: +p.pet.group.position.y.toFixed(3),
+      }));
+      return {
+        on: bandOn, ended: bandEnded, t: bandT, part: bandBeat.part, beat: bandBeat.i, ph: +bandBeat.ph.toFixed(4),
+        groove: +bandGroove.toFixed(3), strum: +bandStrum.toFixed(4), fret: +bandFretY.toFixed(3),
+        reach: { rinL: err(danai.arms[1]), rinR: err(danai.arms[0]), dannyL: err(dm.arms[1]), dannyR: err(dm.arms[0]) },
+        noya: { move: bandNoyaBar < 0 || bandEnded ? -1 : bandNoyaMove, bar: bandNoyaBar, spin: +bandNoyaSpin.toFixed(3), x: +bandNoyaPos.x.toFixed(3), z: +bandNoyaPos.z.toFixed(3) },
+        catTwirl: +bandCatTwirl.toFixed(3), pets,
+      };
+    },
     // Is the visiting animal off playing with Mochi right now? (home living room or park)
     petPlayInfo(key) {
       const rig = visitorRig(key || 'danny');
@@ -10970,7 +12215,8 @@ export function createDiorama(canvas) {
           }
         }
       }
-    } else if (!handBusy && !chaseActive && !catCarried && !treatAnim && roomData && !wantDance) {
+    } else if (!handBusy && !chaseActive && !catCarried && !treatAnim && roomData && !wantDance && currentRoom !== 'music') {
+      // (the Secret Room is band-only: Rin never wanders off or starts chores in there)
       // When nothing is asked of her and the flat is quiet, Rin sometimes sets off to another room by herself.
       if (now > danaiRoamAt && now - danaiLastExplicitAt > 7000 && !(vinylSpin > 0 && currentRoom === 'living')) {
         startAutoRoam(now);
@@ -11314,7 +12560,9 @@ export function createDiorama(canvas) {
       ax0 += (-0.28 - ax0) * k * 0.6;
     }
     const ease = 0.16;
-    [[0, ax0, az0, af0], [1, ax1, az1, af1]].forEach(([i, ax, az, af]) => {
+    // while the Secret Room band plays, bandFrame's arm IK owns Rin's arms (her fretting and strumming
+    // hands stay on the guitar) — easing them toward the idle pose here would drag them back off it
+    if (!bandOn) [[0, ax0, az0, af0], [1, ax1, az1, af1]].forEach(([i, ax, az, af]) => {
       const a = danai.arms[i];
       a.arm.rotation.x += (ax - a.arm.rotation.x) * ease;
       a.arm.rotation.z += (az - a.arm.rotation.z) * ease;
@@ -11549,6 +12797,9 @@ export function createDiorama(canvas) {
     // ---- visitors: each rig strolls in from the pink door, keeps Mochi company, waves and leaves ----
     for (const k of VISITOR_KEYS) updateVisitorRig(visitorRigs[k], now, dt, t);
 
+    // ---- Secret Room band: Rin on guitar, Danny on drums, Noya dancing, the animals bopping on the side ----
+    if (bandOn) bandFrame(now, dt, t);
+
     // ---- interactive furniture comes alive ----
     if (roomData) {
       const dyn = roomData.dynamics;
@@ -11567,7 +12818,7 @@ export function createDiorama(canvas) {
           if (!o.isMesh || !o.material || !o.material.emissive) return;
           const e = o.material.emissive;
           if (e.r + e.g + e.b < 0.25) return;               // only the glowing bulbs
-          const base = (phase === 'night') ? 1.0 : (phase === 'dusk' || phase === 'dawn') ? 0.75 : 0.35;
+          const base = (outsidePhase() === 'night') ? 1.0 : (phase === 'dusk' || phase === 'dawn') ? 0.75 : 0.35;
           o.material.emissiveIntensity = fairyOn ? base + Math.sin(t * 2.8 + bi * 1.3) * 0.35 : 0.04;
           bi++;
         });

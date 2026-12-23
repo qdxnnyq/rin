@@ -6,6 +6,7 @@ import { CAT_NAME, ROOMS, ROOM_ORDER, NEEDS, FOODS, TOYS, FURNITURE, ALL_ITEMS, 
 import { catSvg, ICONS, ITEM_EMOJI, ITEM_ART, TOY_ART, dannySvg, kuromiFigSvg, noyaSvg, heartChocolatesSvg, chocolateSvg } from './art.js';
 import { roomBackdropSvg, ROOM2D_ANCHORS } from './rooms2d.js';
 import { createDiorama } from './scene3d.js';
+import { BAND_SONG, analyzeBand } from './bandbeat.js';
 import { startScoopGame, startBathGame, startKittyMatchGame, closeMiniGame } from './minigames.js';
 import {
   PARK_NEIGHBOURS, PARK_ROBBER, FRIEND_DAYS_NEEDED, GUEST_STAY_MINUTES, parkOpenAt, parkDayEncounter, parkKind,
@@ -258,6 +259,14 @@ function phaseInfo() {
   const names = { dawn: 'Early morning', day: 'Daytime', dusk: 'Golden hour', night: 'Night' };
   const icons = { dawn: ICONS.sun, day: ICONS.sun, dusk: ICONS.cloud, night: ICONS.moon };
   return { key: p, name: names[p], icon: icons[p], greeting: h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' };
+}
+/* What the room looks like outside: the Rin and Friends Concert room is always a night-time show,
+   whatever the real clock says (the clock itself keeps ticking for every other room). */
+function roomPhaseKey() { return currentRoom === 'music' ? 'night' : phaseNow(); }
+function roomPhaseInfo() {
+  const p = phaseInfo();
+  if (currentRoom !== 'music') return p;
+  return { ...p, key: 'night', name: 'Night', icon: ICONS.moon };
 }
 function ownedFoods() { return FOODS.filter((f) => state.foods.includes(f.id)); }
 function bestToy() { return TOYS.filter((t) => state.toys.includes(t.id)).sort((a, b) => b.joyMul - a.joyMul)[0] || TOYS[0]; }
@@ -731,6 +740,107 @@ function startMusic(packId = state.settings.musicPack, announce = false) {
 function stopMusic() {
   MUSIC.playing = false;
   if (MUSIC.timer) { clearInterval(MUSIC.timer); MUSIC.timer = 0; }
+}
+
+/* ---------------- the Secret Room band song ----------------
+   BAND plays the uploaded track through the music bus (so the sound toggle and the Music slider apply).
+   The decoded buffer is kept, analysed once for beat accents (analyzeBand) and handed to the 3D band, which
+   asks bandSongTime() for the song position every frame so every pose lands on the actual music. */
+const BAND = { on: false, loading: false, ended: false, buffer: null, map: null, src: null, startedAt: 0, offset: 0, token: 0 };
+let lastMusicFrom = 'living';       // the room Exit takes you back to
+
+/* Seconds into the song right now, straight from the audio clock (so the band never drifts from the sound). */
+function bandSongTime() {
+  const ctx = audio.ctx;
+  if (BAND.on && ctx) return Math.max(0, BAND.offset + (ctx.currentTime - BAND.startedAt));
+  return BAND.offset;
+}
+
+async function bandStart() {
+  if (BAND.on || BAND.loading) return;
+  if (currentRoom !== 'music') return;
+  const ctx = audioSetup();
+  if (!ctx) { showToast('This browser cannot play the song.', 'music'); return; }
+  unlockAudio();
+  try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ }
+  audioVolumes();
+  // one thing at a time: the record player, a mini-game and a treat toss all step aside for the band
+  if (musicOn) setMusicPower(false, false);
+  stopMusic(); musicOn = false;
+  if (chase) endPlayRound({ silent: true });
+  cancelTreatToss(true);
+  const token = ++BAND.token;
+  BAND.loading = true; BAND.ended = false;
+  renderDock(); updateHUD();
+  try {
+    let buffer = BAND.buffer;
+    if (!buffer) {
+      const res = await fetch(BAND_SONG.src);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = await res.arrayBuffer();
+      buffer = await new Promise((resolve, reject) => {
+        try {
+          const pr = ctx.decodeAudioData(raw, resolve, reject);
+          if (pr && typeof pr.then === 'function') pr.then(resolve, reject);
+        } catch (e) { reject(e); }
+      });
+      BAND.buffer = buffer;
+      BAND.map = analyzeBand(buffer);        // per-beat accents (kick, snare, hat, strum…) measured from the audio
+    }
+    if (token !== BAND.token || currentRoom !== 'music') { BAND.loading = false; renderDock(); return; }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer; src.connect(audio.music);
+    src.onended = () => { if (BAND.src === src) bandFinish(); };
+    BAND.startedAt = ctx.currentTime + 0.06; BAND.offset = 0;
+    src.start(BAND.startedAt);
+    BAND.src = src; BAND.on = true; BAND.loading = false;
+    if (diorama && typeof diorama.bandStart === 'function') {
+      try { diorama.bandStart({ time: bandSongTime, map: BAND.map }); } catch (e) { console.warn('Band could not start:', e); }
+    }
+    showToast(`Rin and Friends Concert: ${BAND_SONG.title}`, 'music');
+    sound('pop');
+    renderDock(); updateHUD();
+  } catch (e) {
+    if (token === BAND.token) {
+      BAND.loading = false; BAND.buffer = null; BAND.map = null;
+      renderDock(); updateHUD();
+      showToast('The song couldn\u2019t be loaded. Check your connection and try again.', 'music');
+    }
+  }
+}
+
+/* The song played to the end: the band stays on stage for a relaxed after-show pose and the dock offers Exit. */
+function bandFinish() {
+  if (!BAND.on) return;
+  BAND.on = false; BAND.src = null; BAND.ended = true;
+  BAND.offset = (BAND.buffer && BAND.buffer.duration) || BAND_SONG.duration;
+  if (diorama && typeof diorama.bandEnd === 'function') { try { diorama.bandEnd(); } catch (e) { /* ignore */ } }
+  showToast('And that\u2019s the song! What a show \u2014 press Exit when you\u2019re ready.', 'heart');
+  spawnFx('heart', 6, { x: 50, y: 44 }); spawnFx('star', 5, { x: 50, y: 30 });
+  renderDock(); updateHUD();
+}
+
+/* Stops the song (if any), sends the band off stage and puts the guitar back on its stand. */
+function bandStop(silent = false) {
+  BAND.token++;
+  const was = BAND.on || BAND.ended || BAND.loading;
+  BAND.on = false; BAND.loading = false; BAND.ended = false; BAND.offset = 0; BAND.startedAt = 0;
+  if (BAND.src) {
+    try { BAND.src.onended = null; BAND.src.stop(); } catch (e) { /* ignore */ }
+    try { BAND.src.disconnect(); } catch (e) { /* ignore */ }
+    BAND.src = null;
+  }
+  if (diorama && typeof diorama.bandStop === 'function') { try { diorama.bandStop(); } catch (e) { /* ignore */ } }
+  if (!silent && was) { renderDock(); updateHUD(); }
+  return was;
+}
+
+/* The Exit button after the song: pack up the band and leave the Secret Room. */
+function bandExitRoom() {
+  const back = lastMusicFrom && lastMusicFrom !== 'music' && lastMusicFrom !== 'park' && ROOMS[lastMusicFrom] ? lastMusicFrom : 'living';
+  bandStop(true);
+  switchRoom(back);
+  showToast(`Back to the ${ROOMS[back].name.toLowerCase()}.`, 'home');
 }
 
 /* ---------------- small UI helpers ---------------- */
@@ -1489,6 +1599,7 @@ function parkGiftProps() {
 
 function openPhone(tab = 'contacts') {
   if (!state.onboarded) return;
+  if (BAND.on || BAND.loading || BAND.ended) bandStop(true);      // Rin puts the guitar down to check her phone
   if (tab === 'contacts' || tab === 'keepsakes') phoneTab = tab;
   existingClose('cameraOverlay');
   existingClose('phoneOverlay');
@@ -1717,6 +1828,7 @@ function enterPark() {
     sound('pop');
     return;
   }
+  if (BAND.on || BAND.loading || BAND.ended) bandStop(true);
   if (chase) endPlayRound({ silent: true });
   cancelTreatToss(true);
   closeMiniGame();
@@ -1914,6 +2026,13 @@ function onCanvasClick(e) {
 /* Clicking furniture in the 3D room triggers the matching activity. */
 function onFurnitureAction(act) {
   if (chase && chase.active) return;
+  // tapping Rin's guitar, the drum kit or the stage spot in the 3D room runs the band just like the dock button
+  if (act === 'band') {
+    if (currentRoom !== 'music') return;
+    if (BAND.on) bandStop();
+    else if (!BAND.loading && !BAND.ended) bandStart();
+    return;
+  }
   if (act === 'visitor-talk') { openVisitorChat(); return; }
   if (act === 'gaming') {
     // tapping Rin's pink PC gaming corner opens Kuromi Match (Rin sits down at the desk and plays)
@@ -2132,7 +2251,7 @@ function renderStage() {
   if (chase) endPlayRound({ silent: true });
   cancelTreatToss(true);
   stage.dataset.room = currentRoom;
-  const phase = phaseNow();
+  const phase = roomPhaseKey();
   stage.dataset.phase = phase;
   renderRoomBackdrop();
   if (diorama) {
@@ -2145,7 +2264,8 @@ function renderStage() {
       // Mochi only appears in the room he is actually in (or in Rin's arms while she carries him);
       // Rin can be anywhere on her own. At the park he always comes along with Rin.
       const inPark = currentRoom === 'park';
-      const catHere = inPark || ((state.catRoom === currentRoom || state.carrying) && !(isNapping() && state.catRoom !== 'bedroom'));
+      // in the Secret Room Mochi is always on the animal rug with his friends (the band needs its audience)
+      const catHere = inPark || currentRoom === 'music' || ((state.catRoom === currentRoom || state.carrying) && !(isNapping() && state.catRoom !== 'bedroom'));
       diorama.setRoom(currentRoom, state, { fromDoor: viaDoor, fromCat: catCame, catHere });
       diorama.setCatCarried(!!state.carrying && catHere);
       if (inPark) {
@@ -2159,7 +2279,7 @@ function renderStage() {
   syncKuromiFigurine();
   lastBowlSig = '';
   $('#roomPill').textContent = room.name;
-  $('#phasePill').textContent = phaseInfo().name;
+  $('#phasePill').textContent = roomPhaseInfo().name;
   lastHotspotSig = '';
   renderParkCard();
   updateParkTab();
@@ -2255,7 +2375,7 @@ function litterSubText(now = Date.now()) {
 }
 /* What the dock depends on besides the needs it is rendered with; updateHUD re-renders it when this changes. */
 function dockStateSig() {
-  return [currentRoom, state.carrying ? 1 : 0, state.catRoom, isNapping() ? 1 : 0, musicOn ? 1 : 0, state.kuromi ? state.kuromi.room : '', placingKuromi ? 1 : 0, activeVisitorKey() || '', state.visitor.status, state.visitor.left ? 1 : 0, state.noya.status, state.noya.left ? 1 : 0, state.chocolates || 0].join('|');
+  return [currentRoom, state.carrying ? 1 : 0, state.catRoom, isNapping() ? 1 : 0, musicOn ? 1 : 0, BAND.on ? 1 : 0, BAND.loading ? 1 : 0, BAND.ended ? 1 : 0, state.kuromi ? state.kuromi.room : '', placingKuromi ? 1 : 0, activeVisitorKey() || '', state.visitor.status, state.visitor.left ? 1 : 0, state.noya.status, state.noya.left ? 1 : 0, state.chocolates || 0].join('|');
 }
 let lastDockSig = '';
 
@@ -2299,6 +2419,18 @@ function renderDock() {
     items.push({ action: 'litter', icon: 'sponge', title: 'Scoop the cat toilet', sub: litterSubText(), accent: critOn('litter') && !cd, alert: needLow('litter') && !cd, critical: critOn('litter') && !cd });
     items.push({ action: 'brush', icon: 'brush', title: 'Brush coat', sub: 'Make it glossy', alert: lowOn('coat'), critical: critOn('coat') });
     items.push({ action: 'pet', icon: 'paw', title: 'Pet', sub: 'Quick fuss' });
+  } else if (currentRoom === 'music') {
+    // Secret Room: the stage button first — Start, Stop, or Exit once the song has finished
+    if (BAND.ended) {
+      items.push({ action: 'band-exit', icon: 'home', title: 'Exit', sub: 'Leave the concert room', accent: true });
+    } else if (BAND.on) {
+      items.push({ action: 'band', icon: 'music', title: 'Stop the song', sub: `Now playing: ${BAND_SONG.title}`, active: true });
+    } else if (BAND.loading) {
+      items.push({ action: 'band', icon: 'music', title: 'Tuning up…', sub: 'Getting the band ready', active: true });
+    } else {
+      items.push({ action: 'band', icon: 'music', title: 'Start the song', sub: `${BAND_SONG.title} · Rin, Danny, Noya & the pets`, accent: true });
+    }
+    items.push({ action: 'pet', icon: 'paw', title: 'Pet Mochi & friends', sub: 'Quick fuss on the side stage' });
   } else {
     const sleeping = isNapping();
     const awayName = (ROOMS[state.catRoom] || ROOMS.living).name.toLowerCase();
@@ -2403,7 +2535,7 @@ let lastClockIcon = '';
 
 function updateHUD() {
   const now = Date.now();
-  const p = phaseInfo();
+  const p = roomPhaseInfo();
   const phase = p.key;
 
   // day/night lighting in the 3D room
@@ -2625,6 +2757,7 @@ let camSelfie = false;                 // false = rear camera looking ahead, tru
 function openCamera() {
   if (!state.onboarded) return;
   if (chase && chase.active) return;
+  if (BAND.on || BAND.loading || BAND.ended) bandStop(true);      // camera up: the show pauses
   // 2D fallback (no 3D view): keep the old instant-snapshot behaviour
   if (!diorama || typeof diorama.setPhoneView !== 'function') { takePhoto(); return; }
   existingClose('phoneOverlay');
@@ -3209,6 +3342,7 @@ function setMusicPower(on, announce = true) {
   if (diorama) { try { spun = diorama.spinVinyl(musicOn); } catch (e) { spun = musicOn; } }
   musicOn = typeof spun === 'boolean' ? spun : musicOn;
   if (musicOn) {
+    if (BAND.on || BAND.loading || BAND.ended) bandStop(true);       // the record player takes over from the band
     startMusic(state.settings.musicPack);
     if (announce) { const p = MUSIC_PACKS.find((x) => x.id === state.settings.musicPack) || MUSIC_PACKS[0]; showToast(`Record player: ${escapeHtml(p.name)}`, 'music'); }
   } else {
@@ -4070,7 +4204,7 @@ function resetGame() {
   for (const k of Object.keys(alerted)) delete alerted[k];
   lastDockSig = ''; lastHotspotSig = ''; lastClockIcon = ''; lastAppliedPhase = ''; lastDaySeen = 1;
   lastFrame = Date.now(); lastSave = Date.now();
-  musicOn = false; stopMusic();
+  musicOn = false; stopMusic(); bandStop(true); lastMusicFrom = 'living';
   document.body.style.overflow = '';
   $('#welcomeOverlay').hidden = false; overlayStack = [$('#welcomeOverlay')]; document.body.style.overflow = 'hidden';
   setupChrome(); ensureDaily(); renderStage(); renderCarePanel(); updateHUD();
@@ -4119,6 +4253,9 @@ function handleAction(action, arg, el) {
     case 'music': openMusic(); break;
     case 'music-pack': chooseMusicPack(arg); break;
     case 'music-power': setMusicPower(!musicOn); break;
+    // while the song is still tuning up a second tap is ignored, so an eager double-click can't cancel the Start
+    case 'band': if (BAND.loading) break; if (BAND.on) bandStop(); else if (currentRoom === 'music' && !BAND.ended) bandStart(); break;
+    case 'band-exit': bandExitRoom(); break;
     case 'share': shareGame(); break;
     case 'pause-time': setPaused(!state.paused); break;
     case 'open-reset': case 'reset-game': openResetConfirm(); break;
@@ -4430,6 +4567,9 @@ function autoFollowDanai(id) {
    if he is elsewhere the room is just Rin's, and the Call Mochi button brings him through the cat flap. */
 function switchRoom(id, after) {
   if (!ROOMS[id] || id === currentRoom) return;
+  // the Secret Room song stops the moment we leave; remember where Exit should take us back to
+  if (id === 'music' && currentRoom !== 'music') lastMusicFrom = currentRoom !== 'park' && ROOMS[currentRoom] ? currentRoom : 'living';
+  if (currentRoom === 'music' && (BAND.on || BAND.loading || BAND.ended)) bandStop(true);
   if (chase) endPlayRound({ silent: true });
   { const co = document.getElementById('cameraOverlay'); if (co) closeOverlay(co); }
   closeMiniGame();
@@ -4475,7 +4615,7 @@ function switchRoom(id, after) {
       updateHUD();
       if (id === 'living' && parkGuestHere()) parkShowGuest();
       if (fromPark) planVisitorRing(2400);
-      if (state.catRoom !== id && !state.carrying) {
+      if (state.catRoom !== id && !state.carrying && id !== 'music') {   // in the Secret Room Mochi is always on the animal rug
         const where = (ROOMS[state.catRoom] || ROOMS.living).name.toLowerCase();
         showBubble(`${escapeHtml(CAT_NAME)} is still in the ${escapeHtml(where)} — he stays where you leave him. Tap <b>Call Mochi</b> and he'll come through the cat flap, or go back and pick him up.`, 3600);
       }

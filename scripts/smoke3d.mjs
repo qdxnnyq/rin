@@ -759,6 +759,143 @@ step('handheld phone + camera: first-person move-in, selfie vs rear camera, capt
   d.setRoom('living', allFurniture()); flushRaf(10, 40);
 });
 
+// 24. Secret Room: the hidden band room — song-driven performance, no idles in the room, clean after-show + stop
+step('Secret Room band: cast on stage, poses follow the song clock, no idle chores, after-show and stop', () => {
+  d.setRoom('music', allFurniture());
+  flushRaf(4, 20);
+  const an = d.getAnchors();
+  assert.ok(an.some((a) => a.action === 'band'), 'the Secret Room offers a Start-the-song hotspot');
+  assert.ok(an.some((a) => a.action === 'pet'), 'the Secret Room offers a pet-the-animals hotspot');
+  for (const fn of ['bandStart', 'bandEnd', 'bandStop', 'bandStatus']) assert.equal(typeof d[fn], 'function', `api.${fn} exists`);
+  let st = d.bandStatus();
+  assert.equal(st.on, false, 'the band is off before the song starts');
+  assert.equal(st.ended, false);
+
+  // the Secret Room is band-only: no idle chores and no wandering off even on a long quiet wait
+  for (let i = 0; i < 140; i++) flushRaf(1, 100);
+  assert.equal(d.danaiSpot().act, '', 'Rin never starts an idle chore in the Secret Room');
+  { const p = d.danaiSpot(); assert.ok(Math.abs(p.x) < 4.7 && Math.abs(p.z) < 4.7, `Rin stays put in the Secret Room on her own (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`); }
+  d.setRoom('music', allFurniture()); flushRaf(4, 20);
+
+  // start the song against a clock we control (the app passes the audio clock; here it is just a number)
+  let songT = 6.2;                   // just past the first acoustic beat of the intro (5.15 s)
+  const map = {
+    intro: Array.from({ length: 109 }, (_, i) => [i % 3 ? 4 : 2, i % 2 ? 5 : 1, 3 + (i % 4)]),
+    main: Array.from({ length: 173 }, (_, i) => [i % 2 ? 2 : 8, i % 2 ? 8 : 1, 8, 6, 3, 6 + (i % 3)]),
+  };
+  d.bandStart({ time: () => songT, map });
+  st = d.bandStatus();
+  assert.equal(st.on, true, 'bandStart puts the band on stage');
+  flushRaf(24, 33);
+  assert.equal(d.bandStatus().part, 'intro', 'first the acoustic intro (Rin strumming on her own)');
+  assert.equal(d.visitorStatus('danny'), 'hidden', 'Danny is in band mode, not visiting with Mochi');
+  assert.equal(d.visitorStatus('noya'), 'hidden', 'Noya is in band mode, not visiting with Mochi');
+  assert.equal(d.phoneView().kind, null);
+
+  songT = 52.2;                      // inside the full-band section, just after the big downbeat
+  flushRaf(36, 33);
+  st = d.bandStatus();
+  assert.equal(st.part, 'main', 'the song clock reaches the full-band section');
+  assert.ok(st.beat >= 8 && st.beat < 14, `the beat index follows the song clock (beat ${st.beat})`);
+  { const p = d.danaiSpot(); assert.ok(Math.abs(p.x) < 4.7 && Math.abs(p.z) < 4.7, `Rin stays in the Secret Room while she plays (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`); }
+  assert.equal(d.danaiSpot().act, '', 'no chore takes over while the band plays');
+  const cs = d.catSpot();
+  assert.ok(Math.abs(cs.x - 3.70) < 0.2 && Math.abs(cs.z - 0.46) < 0.2, `Mochi is bopping on his own corner of the animal rug (${cs.x.toFixed(2)}, ${cs.z.toFixed(2)})`);
+
+  // IK: Rin's hands stay on the guitar through a few beats, and the strumming hand swings across the strings
+  {
+    let sMin = 9, sMax = -9, worstRinGap = 0, worstRinSolved = 0, worstRinWorld = 0;
+    for (let i = 0; i < 60; i++) {
+      songT += 0.02; flushRaf(1, 40);
+      const q = d.bandStatus();
+      sMin = Math.min(sMin, q.strum); sMax = Math.max(sMax, q.strum);
+      for (const k of ['rinL', 'rinR']) {
+        worstRinGap = Math.max(worstRinGap, q.reach[k].gap); worstRinSolved = Math.max(worstRinSolved, q.reach[k].solved);
+        worstRinWorld = Math.max(worstRinWorld, q.reach[k].world);   // measured through the real scene graph
+      }
+    }
+    assert.ok(sMax - sMin > 0.06, `the strumming hand swings down on the beat and up between beats (${sMin.toFixed(3)} … ${sMax.toFixed(3)})`);
+    assert.ok(worstRinSolved < 0.01, `Rin's arm IK solves exactly for both hand targets on the guitar (worst solve error ${worstRinSolved.toFixed(4)} m)`);
+    assert.ok(worstRinGap < 0.025, `Rin's hands stay on the guitar all the way through the beats (worst gap ${worstRinGap.toFixed(4)} m)`);
+    assert.ok(worstRinWorld < 0.025, `the rendered hands really reach the guitar in world space (worst ${worstRinWorld.toFixed(4)} m)`);
+    // her left hand frets on the upper neck, her right hand strums the middle of the body
+    const gq = d.bandStatus(), gl = gq.reach.rinR.t, gr = gq.reach.rinL.t;
+    assert.ok(gr[1] > 1.22 && gr[0] > 0.4, `the fretting hand sits up on the top half of the neck (${gr.map((v) => v.toFixed(2)).join(', ')})`);
+    assert.ok(gl[1] < 1.12 && gl[2] > 0.33, `the strumming hand sits over the strings in the middle of the guitar (${gl.map((v) => v.toFixed(2)).join(', ')})`);
+  }
+
+  // Noya: a new move for every 8-beat bar, and the twirl bar actually spins her round
+  songT = 55.8; flushRaf(30, 33);
+  st = d.bandStatus();
+  const barA = st.noya.bar, moveA = st.noya.move;
+  assert.ok(barA >= 1 && moveA === ((barA % 6) + 6) % 6, `Noya is dancing bar ${barA}'s move (#${moveA})`);
+  songT = 63.0; flushRaf(4, 33);                 // bar 3 = move 3, the twirl
+  st = d.bandStatus();
+  const spin0 = st.noya.spin;
+  flushRaf(40, 33);
+  st = d.bandStatus();
+  assert.equal(st.noya.bar, 3, 'the song clock reaches bar 3 of the full band');
+  assert.equal(st.noya.move, 3, 'bar 3 is the twirl move');
+  assert.notEqual(st.noya.move, moveA, 'Noya changes move from one bar to the next');
+  assert.ok(st.noya.spin - spin0 > 0.15, `Noya spins during the twirl bar (${spin0.toFixed(2)} → ${st.noya.spin.toFixed(2)} rad)`);
+  { const p = d.catSpot(); assert.ok(Math.abs(p.x - 3.70) < 0.2 && Math.abs(p.z - 0.46) < 0.2, `Mochi keeps to his corner while he twirls (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`); }
+
+  // the pets: each stays on its own spot (never wandering into a neighbour), all of them bouncing
+  {
+    const pets = st.pets;
+    assert.equal(pets.length, 3, 'Biscuit, Zippy and Peggy are all on the rug');
+    const spots = { husky: [2.70, 0.42], cheetah: [2.80, 1.60], calico: [3.62, 1.50] };
+    for (const p of pets) {
+      const s = spots[p.kind]; assert.ok(s, `known pet on stage: ${p.kind}`);
+      const off = Math.hypot(p.x - s[0], p.z - s[1]);
+      assert.ok(off < 0.08, `${p.kind} stays on its own spot (${off.toFixed(3)} m from it)`);
+    }
+    for (let i = 0; i < pets.length; i++) for (let j = i + 1; j < pets.length; j++) {
+      const dd = Math.hypot(pets[i].x - pets[j].x, pets[i].z - pets[j].z);
+      assert.ok(dd > 0.55, `${pets[i].kind} and ${pets[j].kind} never clip into each other (${dd.toFixed(2)} m apart)`);
+    }
+    const mc = d.catSpot();
+    for (const p of pets) {
+      const dd = Math.hypot(p.x - mc.x, p.z - mc.z);
+      assert.ok(dd > 0.55, `Mochi keeps clear of the ${p.kind} (${dd.toFixed(2)} m apart)`);
+    }
+  }
+
+  // trying to send Rin off to do something mid-show must not pull her away from the guitar
+  if (typeof d.danaiDo === 'function') { try { d.danaiDo('tidy'); } catch (e) { /* signature differs: ignore */ } }
+  flushRaf(60, 50);
+  assert.equal(d.danaiSpot().act, '', 'an errand never interrupts the performance');
+  assert.ok(Math.abs(d.danaiSpot().x + 1.55) < 0.25 && Math.abs(d.danaiSpot().z + 0.45) < 0.25, `Rin holds her mark on stage (${d.danaiSpot().x.toFixed(2)}, ${d.danaiSpot().z.toFixed(2)})`);
+
+  // the song plays out: the cast holds a relaxed after-show pose and the room stays quiet until Exit
+  d.bandEnd();
+  flushRaf(50, 40);
+  st = d.bandStatus();
+  assert.equal(st.ended, true, 'bandEnd marks the after-show state');
+  assert.equal(st.on, true, 'the cast stays on stage after the song');
+  assert.equal(st.part, 'outro');
+  assert.equal(d.danaiSpot().act, '', 'still no chores after the show');
+  d.render();
+
+  // Exit / leaving the room: everything packs up cleanly and the room goes back to its pre-show state
+  d.bandStop();
+  flushRaf(6, 30);
+  st = d.bandStatus();
+  assert.equal(st.on, false, 'bandStop sends the cast off stage');
+  assert.equal(st.ended, false, 'and clears the after-show state');
+  assert.equal(d.visitorStatus('danny'), 'hidden', 'Danny goes home after the show');
+  assert.equal(d.visitorStatus('noya'), 'hidden', 'Noya goes home after the show');
+  // the room still builds and runs normally afterwards, and a second song can start from scratch
+  d.setRoom('music', allFurniture()); flushRaf(4, 20);
+  d.bandStart({ time: () => 50.0 });           // no accent map: the band falls back to an even groove
+  flushRaf(20, 33);
+  assert.equal(d.bandStatus().on, true, 'the band can go on again without an accent map');
+  assert.equal(d.bandStatus().part, 'main');
+  d.bandStop();
+  d.setRoom('living', allFurniture()); flushRaf(6, 30);
+  assert.equal(d.bandStatus().on, false, 'leaving the room leaves the band off');
+});
+
 console.warn = origWarn;
 flushRaf(1);
 

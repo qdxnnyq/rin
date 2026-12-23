@@ -353,7 +353,16 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; margin: 0; 
   box-shadow: 0 12px 22px -14px rgba(214, 63, 126, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.55);
 }
 .room-tab svg { width: 25px; height: 25px; }
-.room-tab span { font-size: 0.62rem; letter-spacing: 0.04em; font-weight: 750; }
+.room-tab span { font-size: 0.62rem; letter-spacing: 0.04em; font-weight: 750; text-align: center; line-height: 1.05; white-space: normal; max-width: 6.2em; }
+/* the hidden band room gets a violet tint so it reads as something special */
+.room-tab[data-arg="music"] { color: #6b3f8f; }
+.room-tab[data-arg="music"]:hover { background: #f1e9ff; color: #3b1e63; }
+.room-tab[data-arg="music"][aria-selected="true"] {
+  background: linear-gradient(180deg, #e2d1ff, #b794f6);
+  color: #2b1745;
+  border-color: rgba(140, 92, 230, 0.45);
+  box-shadow: 0 12px 22px -14px rgba(120, 70, 200, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
 
 /* play column */
 .play-column { min-width: 0; display: flex; flex-direction: column; gap: 12px; }

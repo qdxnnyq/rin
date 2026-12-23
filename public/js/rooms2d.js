@@ -10,7 +10,7 @@
    percentage of that 800 x 460 viewBox (x% = px / 800 * 100).
    ========================================================= */
 
-const ROOM_IDS = ['living', 'kitchen', 'bedroom', 'bathroom', 'park'];
+const ROOM_IDS = ['living', 'kitchen', 'bedroom', 'bathroom', 'park', 'music'];
 
 /* Maplewood Park — the sunny outdoor backdrop for the no-WebGL fallback: sky, clouds, sun,
    blossom trees, a duck pond, the winding path, a bench and Mochi's little silhouette on the lawn. */
@@ -446,6 +446,134 @@ function bathroomRoom() {
   <path d="M726 396 l16 6 l-5 13 l-15 -6 z" fill="#ff8fbd"/>`;
 }
 
+/* Secret Room — the hidden band room in flat vector: deep plum walls, a glowing SECRET ROOM sign,
+   Kuromi / My Melody bunting and posters, the black Kuromi guitar on its stand, the drum kit on a
+   little riser, amps, a mirror ball, three party lights and the animal rug with Mochi and friends. */
+function musicRoom() {
+  return `
+  <!-- back wall + floor -->
+  <rect width="800" height="460" fill="url(#music-wall)"/>
+  <rect y="318" width="800" height="142" fill="url(#music-floor)"/>
+  <rect y="314" width="800" height="8" fill="#1d1330"/>
+  <!-- party light beams -->
+  <g opacity=".5">
+    <path d="M150 46 L40 400 L250 400 Z" fill="#ff4f9a" opacity=".28"/>
+    <path d="M400 40 L270 420 L540 420 Z" fill="#9a6bff" opacity=".24"/>
+    <path d="M650 46 L560 400 L780 400 Z" fill="#35c8ff" opacity=".24"/>
+  </g>
+  <!-- truss + three coloured spot cans -->
+  <rect x="60" y="30" width="680" height="10" rx="5" fill="#2a2238"/>
+  <g>
+    <rect x="132" y="38" width="36" height="26" rx="6" fill="#1c1628"/><circle cx="150" cy="64" r="11" fill="#ff7fb8"/>
+    <rect x="382" y="38" width="36" height="26" rx="6" fill="#1c1628"/><circle cx="400" cy="64" r="11" fill="#b794f6"/>
+    <rect x="632" y="38" width="36" height="26" rx="6" fill="#1c1628"/><circle cx="650" cy="64" r="11" fill="#8fe0ff"/>
+  </g>
+  <!-- neon RIN AND FRIENDS CONCERT sign -->
+  <g>
+    <rect x="262" y="72" width="276" height="74" rx="18" fill="#1b1029" stroke="#ff7fb8" stroke-width="4"/>
+    <text x="400" y="100" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="900" font-size="23" letter-spacing="1" fill="#ffe3f0" stroke="#ff4f9a" stroke-width="1.1">RIN AND FRIENDS</text>
+    <text x="400" y="130" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="900" font-size="21" letter-spacing="4" fill="#fff0fa" stroke="#9a6bff" stroke-width="1">CONCERT</text>
+    <path d="M291 114 c-1.4 -5.2 -8.4 -3.4 -8.4 1.8 c0 3.5 8.4 6.6 8.4 6.6 s8.4 -3.1 8.4 -6.6 c0 -5.2 -7 -7 -8.4 -1.8 Z" fill="#ff7fb8"/>
+    <path d="M509 114 c-1.4 -5.2 -8.4 -3.4 -8.4 1.8 c0 3.5 8.4 6.6 8.4 6.6 s8.4 -3.1 8.4 -6.6 c0 -5.2 -7 -7 -8.4 -1.8 Z" fill="#ff7fb8"/>
+  </g>
+  <!-- Kuromi / My Melody bunting -->
+  <path d="M40 96 Q 170 142 300 104" fill="none" stroke="#3a2c55" stroke-width="2.5"/>
+  <g>
+    <path d="M62 102 l12 34 l14 -28 z" fill="#2b2233"/><path d="M98 114 l13 33 l13 -28 z" fill="#ff6fa5"/><path d="M134 120 l14 31 l12 -29 z" fill="#fff5fa"/><path d="M170 120 l14 28 l11 -30 z" fill="#b794f6"/><path d="M204 116 l14 26 l11 -29 z" fill="#2b2233"/><path d="M239 110 l13 25 l12 -28 z" fill="#ffd1e3"/>
+  </g>
+  <path d="M500 104 Q 620 146 760 98" fill="none" stroke="#3a2c55" stroke-width="2.5"/>
+  <g>
+    <path d="M522 110 l12 30 l13 -27 z" fill="#ff9ccb"/><path d="M556 121 l13 30 l12 -28 z" fill="#fff5fa"/><path d="M590 126 l13 30 l12 -30 z" fill="#2b2233"/><path d="M624 124 l13 28 l12 -30 z" fill="#ffd1e3"/><path d="M658 118 l13 27 l12 -29 z" fill="#c9a0ff"/><path d="M692 110 l12 26 l13 -28 z" fill="#ff9ccb"/>
+  </g>
+  <!-- character posters on the right wall -->
+  <g>
+    <rect x="506" y="168" width="56" height="74" rx="4" fill="#241a33" stroke="#0f0a18" stroke-width="4"/>
+    <path d="M518 196 l-8 -18 l16 8 z M550 196 l8 -18 l-16 8 z" fill="#16121f" stroke="#ff9ccb" stroke-width="2"/>
+    <ellipse cx="534" cy="204" rx="17" ry="14" fill="#16121f" stroke="#ff9ccb" stroke-width="2"/><ellipse cx="534" cy="207" rx="11" ry="8" fill="#fff7fb"/>
+    <circle cx="530" cy="206" r="1.8" fill="#1b1624"/><circle cx="538" cy="206" r="1.8" fill="#1b1624"/><path d="M528 216 h12 v-4 h-12 z" fill="#ff5fa2"/>
+    <rect x="576" y="172" width="56" height="74" rx="4" fill="#ffd9ea" stroke="#e88ab6" stroke-width="4"/>
+    <ellipse cx="604" cy="206" rx="17" ry="16" fill="#ff8fbd" stroke="#fff" stroke-width="2"/><ellipse cx="588" cy="194" rx="6" ry="12" fill="#ff8fbd" stroke="#fff" stroke-width="2" transform="rotate(-24 588 194)"/><ellipse cx="620" cy="194" rx="6" ry="12" fill="#ff8fbd" stroke="#fff" stroke-width="2" transform="rotate(24 620 194)"/>
+    <ellipse cx="604" cy="210" rx="11" ry="9" fill="#fff7fb"/><circle cx="599" cy="209" r="1.8" fill="#1b1624"/><circle cx="609" cy="209" r="1.8" fill="#1b1624"/><ellipse cx="604" cy="215" rx="3" ry="2" fill="#ffd34d"/>
+    <rect x="646" y="170" width="56" height="74" rx="4" fill="#ffe9f2" stroke="#f28ab4" stroke-width="4"/>
+    <ellipse cx="674" cy="208" rx="17" ry="14" fill="#fff" stroke="#1b1624" stroke-width="2"/><ellipse cx="674" cy="212" rx="4" ry="3" fill="#ffd34d"/>
+    <circle cx="667" cy="206" r="1.9" fill="#1b1624"/><circle cx="681" cy="206" r="1.9" fill="#1b1624"/>
+    <path d="M674 196 l12 -8 v16 z M674 196 l-12 -8 v16 z" fill="#ff3d6e" stroke="#fff" stroke-width="1.5"/><circle cx="674" cy="196" r="3.4" fill="#fff"/>
+  </g>
+  <!-- mirror ball -->
+  <line x1="404" y1="0" x2="404" y2="150" stroke="#463a5e" stroke-width="2"/>
+  <circle cx="404" cy="168" r="19" fill="#cfd3ea" stroke="#8a86b8" stroke-width="2"/>
+  <path d="M388 162 h32 M386 170 h36 M390 177 h28 M404 150 v36" stroke="#9a97c6" stroke-width="1.6" fill="none"/>
+  <circle cx="398" cy="161" r="3" fill="#fff" opacity=".9"/>
+  <!-- amp half-stack, left corner -->
+  <g>
+    <rect x="64" y="262" width="108" height="78" rx="6" fill="#17141f" stroke="#0b0910" stroke-width="3"/>
+    <rect x="74" y="286" width="88" height="46" rx="4" fill="#2f2939"/>
+    <path d="M74 292 h88 M74 298 h88 M74 304 h88 M74 310 h88 M74 316 h88 M74 322 h88 M74 328 h88" stroke="#453c58" stroke-width="1.4"/>
+    <rect x="74" y="268" width="88" height="12" rx="3" fill="#cfc6b4"/><circle cx="86" cy="274" r="3" fill="#18161c"/><circle cx="98" cy="274" r="3" fill="#18161c"/><circle cx="110" cy="274" r="3" fill="#18161c"/>
+    <rect x="64" y="214" width="108" height="50" rx="6" fill="#17141f" stroke="#0b0910" stroke-width="3"/>
+    <rect x="74" y="232" width="88" height="26" rx="4" fill="#2f2939"/>
+    <rect x="74" y="219" width="88" height="10" rx="3" fill="#cfc6b4"/><circle cx="86" cy="224" r="2.6" fill="#18161c"/><circle cx="98" cy="224" r="2.6" fill="#18161c"/>
+  </g>
+  <!-- the Kuromi guitar on its stand -->
+  <g transform="translate(232 286) rotate(16)">
+    <path d="M-6 36 L-46 24 M6 36 L46 24" stroke="#231f2c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-18 6 C -34 2 -36 -22 -18 -30 C -30 -40 -22 -56 -10 -52 L -10 -40 L 10 -40 L 10 -52 C 22 -56 30 -40 18 -30 C 36 -22 34 2 18 6 Z" fill="#0e0d13" stroke="#2c2a3a" stroke-width="2"/>
+    <ellipse cx="0" cy="-22" rx="17" ry="21" fill="#17161d" stroke="#34323f" stroke-width="1.5"/>
+    <rect x="-4" y="-150" width="8" height="118" fill="#35261e"/><rect x="-5.5" y="-150" width="11" height="20" rx="3" fill="#0e0d13"/>
+    <g fill="#d8dce6"><rect x="-5" y="-140" width="1.6" height="304" transform="rotate(0)" opacity="0"/><rect x="-4" y="-2" width="8" height="4" fill="#d8dce6"/><rect x="-4" y="-46" width="8" height="4" fill="#d8dce6"/><circle cx="-11" cy="-127" r="2.6"/><circle cx="-11" cy="-139" r="2.6"/><circle cx="11" cy="-127" r="2.6"/><circle cx="11" cy="-139" r="2.6"/></g>
+    <g fill="#fff3e2"><rect x="-10" y="-34" width="20" height="6" rx="2"/><rect x="-10" y="-22" width="20" height="6" rx="2"/><rect x="-10" y="-10" width="20" height="6" rx="2"/></g>
+    <circle cx="11" cy="0" r="3.4" fill="#fff8ee"/><circle cx="12" cy="-7" r="3.4" fill="#fff8ee"/><circle cx="8" cy="-13" r="3.4" fill="#fff8ee"/>
+    <circle cx="0" cy="-24" r="7.5" fill="#ff7fb8"/><circle cx="-2.4" cy="-24.6" r="1.4" fill="#221a2c"/><circle cx="2.4" cy="-24.6" r="1.4" fill="#221a2c"/>
+    <path d="M-10 -38 l-4 -8 l8 4 z M10 -38 l4 -8 l-8 4 z" fill="#221a2c" stroke="#ff9ccb" stroke-width="1.4"/>
+  </g>
+  <!-- riser with LED strip -->
+  <rect x="262" y="356" width="228" height="34" rx="6" fill="#241a36" stroke="#17102a" stroke-width="3"/>
+  <g><circle cx="280" cy="373" r="5" fill="#ff6fa5"/><circle cx="316" cy="373" r="5" fill="#b794f6"/><circle cx="352" cy="373" r="5" fill="#fff0a8"/><circle cx="388" cy="373" r="5" fill="#8fe0ff"/><circle cx="424" cy="373" r="5" fill="#ff6fa5"/><circle cx="460" cy="373" r="5" fill="#b794f6"/></g>
+  <!-- the drum kit on the riser -->
+  <g>
+    <line x1="286" y1="352" x2="286" y2="268" stroke="#d8dce6" stroke-width="3"/><ellipse cx="286" cy="266" rx="24" ry="6" fill="#e9c15a"/><ellipse cx="286" cy="272" rx="24" ry="6" fill="#c99f3e"/>
+    <line x1="470" y1="352" x2="470" y2="252" stroke="#d8dce6" stroke-width="3"/><ellipse cx="470" cy="250" rx="30" ry="7" fill="#e9c15a" transform="rotate(10 470 250)"/>
+    <line x1="452" y1="352" x2="452" y2="268" stroke="#d8dce6" stroke-width="3"/><ellipse cx="452" cy="262" rx="22" ry="5.5" fill="#e9c15a"/><ellipse cx="452" cy="268" rx="22" ry="5.5" fill="#c99f3e"/>
+    <rect x="316" y="316" width="86" height="42" rx="8" fill="#17141f" stroke="#0b0910" stroke-width="3"/>
+    <circle cx="360" cy="320" r="40" fill="#17141f" stroke="#d8dce6" stroke-width="4"/>
+    <circle cx="360" cy="320" r="34" fill="#ff9ccb"/>
+    <circle cx="360" cy="320" r="34" fill="url(#music-kick)"/>
+    <path d="M344 312 l-9 -20 l18 9 z M376 312 l9 -20 l-18 9 z" fill="#1c1624" stroke="#fff" stroke-width="2"/>
+    <ellipse cx="360" cy="318" rx="20" ry="15" fill="#1c1624" stroke="#fff" stroke-width="2"/><ellipse cx="360" cy="322" rx="14" ry="10" fill="#fff7fb"/>
+    <circle cx="355" cy="321" r="2.2" fill="#1c1624"/><circle cx="365" cy="321" r="2.2" fill="#1c1624"/><ellipse cx="360" cy="306" rx="4.6" ry="4.2" fill="#ff5fa2"/><rect x="355" y="308" width="10" height="5" rx="2" fill="#ff5fa2"/>
+    <rect x="336" y="270" width="22" height="24" rx="4" fill="#17141f" stroke="#d8dce6" stroke-width="2"/><ellipse cx="347" cy="270" rx="11" ry="4" fill="#fff2e2"/>
+    <rect x="362" y="266" width="24" height="26" rx="4" fill="#ff8fbd" stroke="#d8dce6" stroke-width="2"/><ellipse cx="374" cy="266" rx="12" ry="4" fill="#fff2e2"/>
+    <rect x="408" y="338" width="46" height="20" rx="5" fill="#fff6fa" stroke="#d8dce6" stroke-width="2.5"/><ellipse cx="431" cy="338" rx="23" ry="5" fill="#fff2e2"/>
+    <path d="M431 332 l-10 -8 v16 z M431 332 l10 -8 v16 z" fill="#ff8fbd"/><circle cx="431" cy="332" r="3" fill="#fff"/>
+    <ellipse cx="300" cy="352" rx="15" ry="12" fill="#17141f" stroke="#d8dce6" stroke-width="2.5"/><ellipse cx="300" cy="352" rx="10.5" ry="8" fill="#ffb3d1"/><path d="M300 346 l3 -7 l4 6 z" fill="#ff8fbd"/>
+    <!-- cymbal stands -->
+    <line x1="300" y1="340" x2="300" y2="240" stroke="#d8dce6" stroke-width="3"/><ellipse cx="300" cy="238" rx="26" ry="6" fill="#e9c15a" transform="rotate(-10 300 238)"/>
+  </g>
+  <!-- the animal rug with Mochi and friends (Biscuit, Zippy, Peggy) -->
+  <ellipse cx="640" cy="404" rx="108" ry="27" fill="#ff9ccb" stroke="#fff2f8" stroke-width="4"/>
+  <ellipse cx="640" cy="404" rx="86" ry="19" fill="none" stroke="#ffd1e3" stroke-width="2.5" stroke-dasharray="6 6"/>
+  <g>
+    <!-- Biscuit the husky -->
+    <ellipse cx="598" cy="400" rx="19" ry="13" fill="#8b8f9c"/><circle cx="580" cy="386" r="12" fill="#9a9eab"/><path d="M572 377 l2 -10 l6 8 z M588 377 l3 -10 l4 9 z" fill="#9a9eab"/><ellipse cx="581" cy="390" rx="7" ry="5" fill="#fff"/>
+    <circle cx="578" cy="386" r="1.7" fill="#2b2b33"/><circle cx="584" cy="386" r="1.7" fill="#2b2b33"/><path d="M577 391 q4 3 8 0" fill="none" stroke="#2b2b33" stroke-width="1.4" stroke-linecap="round"/><path d="M617 398 q10 -8 12 -18" fill="none" stroke="#8b8f9c" stroke-width="5" stroke-linecap="round"/>
+    <!-- Zippy the cheetah -->
+    <ellipse cx="648" cy="404" rx="20" ry="12" fill="#f2c66a"/><circle cx="668" cy="390" r="11" fill="#f6cf7c"/>
+    <g fill="#7a5326"><circle cx="642" cy="400" r="1.8"/><circle cx="650" cy="404" r="1.8"/><circle cx="655" cy="398" r="1.6"/><circle cx="644" cy="406" r="1.5"/><circle cx="664" cy="386" r="1.3"/><circle cx="671" cy="392" r="1.2"/></g>
+    <circle cx="672" cy="389" r="1.5" fill="#2b2b33"/><circle cx="666" cy="389" r="1.5" fill="#2b2b33"/><path d="M627 402 q-10 -6 -14 -16" fill="none" stroke="#f2c66a" stroke-width="4.6" stroke-linecap="round"/><circle cx="613" cy="386" r="3.4" fill="#f2c66a"/>
+    <!-- Peggy the calico -->
+    <ellipse cx="684" cy="410" rx="16" ry="11" fill="#fff6ee"/><circle cx="694" cy="392" r="10" fill="#fff6ee"/>
+    <path d="M685 390 q4 -9 9 0 z" fill="#f0a04b"/><path d="M686 398 q6 5 11 0 q-5 2 -11 0 z" fill="#6d5a52"/>
+    <path d="M687 384 l1 -7 l5 6 z M693 384 l3 -7 l3 7 z" fill="#f0a04b"/><circle cx="691" cy="392" r="1.5" fill="#2b2b33"/><circle cx="697" cy="392" r="1.5" fill="#2b2b33"/><path d="M670 412 q-9 -4 -11 -14" fill="none" stroke="#f0a04b" stroke-width="4" stroke-linecap="round"/>
+    <!-- Mochi -->
+    <ellipse cx="640" cy="410" rx="17" ry="12" fill="#9a9eab"/><circle cx="634" cy="390" r="12" fill="#a8acb9"/><path d="M624 382 l2 -9 l6 7 z M638 382 l3 -9 l5 8 z" fill="#a8acb9"/>
+    <circle cx="630" cy="390" r="2.2" fill="#6ef07a"/><circle cx="638" cy="390" r="2.2" fill="#6ef07a"/><ellipse cx="634" cy="394" rx="7" ry="4.4" fill="#c9ccd6"/><path d="M634 396 q0 3 -2 4 M634 396 q0 3 2 4" fill="none" stroke="#3b3b46" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M656 410 q12 -6 12 -20" fill="none" stroke="#9a9eab" stroke-width="5" stroke-linecap="round"/>
+    <path d="M640 384 c-1.2 -4.4 -7 -3.2 -7 1.4 c0 3 7 5.6 7 5.6 s7 -2.6 7 -5.6 c0 -4.6 -5.8 -5.8 -7 -1.4 Z" fill="#ff6fa5" transform="translate(8 -22) scale(0.8)"/>
+  </g>
+  <!-- sparkles -->
+  <g fill="#ffe9a8"><path d="M104 150 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z"/><path d="M498 236 l2.4 6 l6 2.4 l-6 2.4 l-2.4 6 l-2.4 -6 l-6 -2.4 l6 -2.4 z"/><path d="M726 196 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 z"/></g>`;
+}
+
 /* Hotspot anchors for the 2D fallback (same actions as the 3D anchors; the bedroom's
    gaming corner is decorative here because 2D anchors are clickable action buttons). */
 export const ROOM2D_ANCHORS = {
@@ -467,6 +595,10 @@ export const ROOM2D_ANCHORS = {
     { action: 'scoop', label: 'Scoop the litter tray', icon: 'sponge', x: 81, y: 86 },
   ],
   park: [],
+  music: [
+    { action: 'band', label: 'Start the song', icon: 'music', x: 45, y: 56 },
+    { action: 'pet', label: 'Pet Mochi & friends', icon: 'paw', x: 80, y: 86 },
+  ],
 };
 
 const ROOM_DEFS = {
@@ -499,6 +631,12 @@ const ROOM_DEFS = {
     <pattern id="bath-floor" width="88" height="68" patternUnits="userSpaceOnUse"><rect width="88" height="68" fill="#fff7fb"/><rect width="44" height="34" fill="#ff9ecb"/><rect x="44" y="34" width="44" height="34" fill="#ff9ecb"/></pattern>
   </defs>`,
   park: '',
+  music: `<defs>
+    <linearGradient id="music-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#463368"/><stop offset="1" stop-color="#2c1f47"/></linearGradient>
+    <linearGradient id="music-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#573a63"/><stop offset="1" stop-color="#3a2750"/></linearGradient>
+    <radialGradient id="music-kick" cx=".42" cy=".38" r=".62"><stop offset="0" stop-color="#ffd1e3"/><stop offset=".7" stop-color="#ff8fbd"/><stop offset="1" stop-color="#e05a98"/></radialGradient>
+    <pattern id="music-stars" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="14" cy="18" r="1.6" fill="#ffd678" opacity=".55"/><circle cx="46" cy="42" r="1.4" fill="#ff8fbd" opacity=".5"/><circle cx="38" cy="10" r="1.1" fill="#c9a0ff" opacity=".6"/></pattern>
+  </defs>`,
 };
 
 const ROOM_BODY = {
@@ -507,6 +645,7 @@ const ROOM_BODY = {
   bedroom: bedroomRoom,
   bathroom: bathroomRoom,
   park: parkRoom,
+  music: musicRoom,
 };
 
 /* Full-bleed 800 x 460 backdrop for a room id; unknown ids fall back to the living room. */
